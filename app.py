@@ -176,30 +176,17 @@ class MainWindow(QMainWindow):
 
 
     def closeEvent(self, event):
-        try:
-            self.bridge.stopTrainingSession()
-        except Exception as e:
-            error_log("Error",e)
-            pass
+        # try:
+        #     self.bridge.stopTraining()
+        # except Exception as e:
+        #     error_log("Error",e)
+        #     pass
 
-        try:
-            self.bridge.stopLiveFeed()
-        except Exception as e:
-            error_log("Error",e)
-            pass
-
-        try:
-            self.bridge._release_camera()
-        except Exception as e:
-            error_log("Error",e)
-            pass
-
-        try:
-            if callable(self._on_exit_callback):
-                self._on_exit_callback()
-        except Exception as e:
-            error_log("Error",e)
-            pass
+        # try:
+        #     self.bridge.stopCamera()
+        # except Exception as e:
+        #     error_log("Error",e)
+        #     pass
 
         super().closeEvent(event)
         event.accept()

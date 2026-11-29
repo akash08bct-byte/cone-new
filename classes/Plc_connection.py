@@ -263,7 +263,7 @@ def count_sensor():
         return False
 
 
-def white_light_signal(value=None):
+def white_light_signal():
     try:
         value = read_register(WHITE_LIGHT_ADDR)
 

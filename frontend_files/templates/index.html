@@ -195,16 +195,37 @@
 
           startStorageIndicator(bridge);
 
+          
           bridge.frame_signal.connect(function (base64Data) {
-            const now = Date.now();
-            if (now - lastUpdate < 50) return;
-            lastUpdate = now;
+              const cameraFeed = document.getElementById("cameraFeed");
 
-            const frame = "data:image/jpeg;base64," + base64Data;
-            for (const id of ["cameraFeed", "threadImg", "ringImg"]) {
-              document.getElementById(id).src = frame;
-            }
+              if (cameraFeed) {
+                  cameraFeed.src = "data:image/jpeg;base64," + base64Data;
+              }
           });
+
+          bridge.cone_tip.connect(function (rawData) {
+              try {
+                  const data = JSON.parse(rawData);
+                  
+                  const threadImg = document.getElementById("threadImg");
+                  const ringImg = document.getElementById("ringImg");
+
+                  if (threadImg && data.cone) {
+                      threadImg.src =
+                          "data:image/jpeg;base64," + data.cone;
+                  }
+
+                  if (ringImg && data.tip) {
+                      ringImg.src =
+                          "data:image/jpeg;base64," + data.tip;
+                  }
+
+              } catch (e) {
+                  console.error("Cone/Tip image update error:", e);
+              }
+          });
+
         });
       }
 
@@ -238,19 +259,35 @@
         else openController();
       }
 
-      function handleStartResult(result) {
-        if (result === "camera") {
-          alert("Camera not connected.");
-        } else if (result === "Air_pressure") {
-          alert("Check the air pressure.");
-        } else if (result === "board_connection") {
-          alert("Check the board connection.");
-        }
+      
+      function handleStartResult(rawResult) {
+          let result;
 
-        if (result && result !== "ok" && result !== "already_running") {
-          setRunButtonState(false);
-        }
+          try {
+              result = typeof rawResult === "string"
+                  ? JSON.parse(rawResult)
+                  : rawResult;
+          } catch (e) {
+              console.error("Invalid start result:", rawResult);
+              showMessage("Invalid response from Python.");
+              setRunButtonState(false);
+              return;
+          }
+
+          if (!result || !result.ok) {
+              showMessage(result?.message || "Unable to start.");
+
+              setRunButtonState(false);
+              return;
+          }
+
+          setRunButtonState(true);
+
+          if (result.stage === "capturing") {
+              showMessage("Prediction started.");
+          }
       }
+
 
       function setRunButtonState(isRunning) {
         const btnStart = document.getElementById("btnStart");
@@ -271,35 +308,47 @@
 
         setRunButtonState(false);
 
+        
         btnStart.addEventListener("click", () => {
-          setRunButtonState(true);
-          if (bridge && bridge.startCamera) {
-            const maybePromise = bridge.startCamera(handleStartResult);
-            if (typeof maybePromise === "string") {
-              handleStartResult(maybePromise);
-              if (maybePromise !== "ok" && maybePromise !== "already_running") {
+            if (!bridge || !bridge.startPrediction) {
+                showMessage("Bridge not connected.");
                 setRunButtonState(false);
-              }
+                return;
             }
-            if (maybePromise && typeof maybePromise.then === "function") {
-              maybePromise.then((result) => {
+
+            setRunButtonState(true);
+
+            bridge.startPrediction(function (result) {
                 handleStartResult(result);
-                if (result !== "ok" && result !== "already_running") {
-                  setRunButtonState(false);
-                }
-              });
-            }
-          } else {
-            setRunButtonState(false);
-          }
+            });
         });
 
+
+        
         btnStop.addEventListener("click", () => {
-          if (bridge && bridge.stopCamera) {
-            bridge.stopCamera();
-          }
-          setRunButtonState(false);
+            if (!bridge || !bridge.stopPrediction) {
+                showMessage("Bridge not connected.");
+                return;
+            }
+
+            bridge.stopPrediction(function (rawResult) {
+                try {
+                    const result = JSON.parse(rawResult);
+
+                    if (result.ok) {
+                        setRunButtonState(false);
+                        showMessage("Prediction stopped.");
+                    } else {
+                        showMessage(result.message || "Stop failed.");
+                    }
+
+                } catch (e) {
+                    console.error(e);
+                    showMessage("Invalid stop response.");
+                }
+            });
         });
+
 
         btnReset.addEventListener("click", () => {
           if (bridge && bridge.resetSystem) {

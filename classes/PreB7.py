@@ -158,3 +158,13 @@ def prediction_process(prediction_path,threshold,bgr_img, position = None, count
                 warmup_iters=WARMUP_ITERS
             )
     return pred.predict_single_from_bgr(bgr_img, position, count_name)
+
+
+if __name__ == "__main__":
+    from classes.split_thread import split_thread_tip
+    img = cv2.imread("tip_image_20260106_120856_602.bmp")
+    cone, tip = split_thread_tip(img)
+    prediction_path = Path("ConeI_Data/models/b7_knn_artifact.joblib")
+    data = prediction_process(prediction_path,80,cone)
+    print(data)
+
