@@ -143,7 +143,7 @@ class B7KnnPredictor:
 
 
 def prediction_process(prediction_path,threshold,bgr_img, position = None, count_name=None):
-    cv2.imwrite("cone_thrad.png",bgr_img)
+    # cv2.imwrite("cone_thrad.png",bgr_img)
     print("[PreB7] using file:", __file__)
     print("[PreB7] position:", position, "count_name:", count_name)
     # Speed knobs

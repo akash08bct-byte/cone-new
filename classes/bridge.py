@@ -9,7 +9,7 @@ import base64
 from classes.split_thread import split_thread_tip
 from classes.PreB7 import prediction_process
 # from classes.plc import plc_check, white_light_signal, uv_light_signal
-from classes.plc import machine_status, uv_light_signal, white_light_signal, uv_light_result, white_light_result, ensure_connected
+from classes.Plc_connection import machine_status, uv_light_signal, white_light_signal, uv_light_result, white_light_result, ensure_connected
 # Project Imports
 from paths import (
     APP_DIR, TRAINING_PAGE , CONTROLLER_PAGE, INDEX_PAGE, SETTINGS_PAGE, SETTINGS_JSON, TRAINING_IMG, MODELS_DIR
@@ -92,7 +92,7 @@ class CameraGrabWorker(QObject):
 
         # TEMPORARY TEST IMAGE:
         # Uncomment only for static image testing.
-        frame = cv2.imread("tip_image_20260106_120856_602.bmp")
+        # frame = cv2.imread("tip_image_20260106_120856_602.bmp")
 
         if frame is None:
             return None
@@ -460,7 +460,7 @@ class Bridge(QObject):
 
         except Exception as e:
             error_log("Prediction Result Handler", e)
-            
+
 
     def save_training_images(self, image, job_id, position, sequence):
         if image is None or image.size == 0:
