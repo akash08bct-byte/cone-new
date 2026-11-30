@@ -7,6 +7,7 @@ import threading
 import cv2
 import base64
 from classes.split_thread import split_thread_tip
+from classes.PreB7 import prediction_process
 # from classes.plc import plc_check, white_light_signal, uv_light_signal
 from classes.plc import machine_status, uv_light_signal, white_light_signal, uv_light_result, white_light_result, ensure_connected
 # Project Imports
@@ -35,6 +36,9 @@ class CameraGrabWorker(QObject):
     cone_tip = pyqtSignal(str)
     status = pyqtSignal(str)
 
+    # Sends prediction result to Bridge
+    prediction_finished = pyqtSignal(str)
+
     def __init__(self, cam_factory_func, view=None,
                  mode="live", trigger_event=None):
         super().__init__()
@@ -49,12 +53,25 @@ class CameraGrabWorker(QObject):
 
         self.latest_frame = None
         self.frame_lock = threading.Lock()
+
         self._previous_trigger = False
+
+        self.cone = None
+        self.tip = None
+
+        # Prediction trigger type: white or uv
+        self.trigger_type = "white"
+
+        # Prediction model
+        self.prediction_path = Path(
+            "ConeI_Data/models/b7_knn_artifact.joblib"
+        )
 
     def get_latest_frame(self):
         with self.frame_lock:
             if self.latest_frame is None:
                 return None
+
             return self.latest_frame.copy()
 
     def _encode_jpg(self, image):
@@ -62,6 +79,7 @@ class CameraGrabWorker(QObject):
             return None
 
         success, buffer = cv2.imencode(".jpg", image)
+
         if not success:
             return None
 
@@ -69,14 +87,68 @@ class CameraGrabWorker(QObject):
             buffer.tobytes()
         ).decode("utf-8")
 
+    def _capture_frame(self):
+        frame = self._cam.capture_raw_image()
+
+        # TEMPORARY TEST IMAGE:
+        # Uncomment only for static image testing.
+        frame = cv2.imread("tip_image_20260106_120856_602.bmp")
+
+        if frame is None:
+            return None
+
+        return frame
+
+    def _process_prediction(self, frame, trigger_type):
+        try:
+            self.cone, self.tip = split_thread_tip(frame)
+
+            if self.cone is None or self.tip is None:
+                raise ValueError("Cone or tip image is empty.")
+
+            cone_data = self._encode_jpg(self.cone)
+            tip_data = self._encode_jpg(self.tip)
+
+            if cone_data and tip_data:
+                self.cone_tip.emit(j({
+                    "cone": cone_data,
+                    "tip": tip_data
+                }))
+
+            result, value = prediction_process(
+                self.prediction_path,
+                80,
+                self.cone
+            )
+
+            self.prediction_finished.emit(j({
+                "ok": True,
+                "trigger": trigger_type,
+                "result": result,
+                "value": str(value)
+            }))
+
+        except Exception as e:
+
+            error_log("Prediction processing", e)
+
+            self.prediction_finished.emit(j({
+                "ok": False,
+                "trigger": trigger_type,
+                "result": "ERROR",
+                "message": str(e)
+            }))
+
     @pyqtSlot()
     def start(self):
+
         if self._running:
             return
 
         self._running = True
 
         try:
+
             self._cam = self._cam_factory()
 
             if self._cam is None:
@@ -88,8 +160,9 @@ class CameraGrabWorker(QObject):
             while self._running:
 
                 try:
-                    frame = self._cam.capture_raw_image()
-                    frame = cv2.imread("tip_image_20260106_120856_602.bmp")
+
+                    frame = self._capture_frame()
+
                     if frame is None:
                         QThread.msleep(5)
                         continue
@@ -103,12 +176,14 @@ class CameraGrabWorker(QObject):
                         should_process = True
 
                     elif self.mode in ("training", "prediction"):
+
                         trigger = (
                             self.trigger_event.is_set()
                             if self.trigger_event
                             else False
                         )
 
+                        # Process only on rising edge
                         if trigger and not self._previous_trigger:
                             should_process = True
 
@@ -122,29 +197,38 @@ class CameraGrabWorker(QObject):
 
                     if base64_data:
                         self.frame_signal.emit(base64_data)
-                        if self.mode == "prediction":
-                            cone, tip = split_thread_tip(frame)
-                            cone_data = self._encode_jpg(cone)
-                            tip_data = self._encode_jpg(tip)
 
-                            if cone_data and tip_data:
-                                self.cone_tip.emit(json.dumps({
-                                    "cone": cone_data,
-                                    "tip": tip_data
-                                }))
+                    # ---------------- PREDICTION ----------------
+                    if self.mode == "prediction":
+
+                        trigger_type = self.trigger_type
+
+                        self._process_prediction(
+                            frame.copy(),
+                            trigger_type
+                        )
+
+                    # ---------------- TRAINING ----------------
+                    # Training frame is displayed only.
+                    # Bridge saves the triggered frame.
+                    # This keeps your existing training logic intact.
 
                 except Exception as e:
+
                     self.status.emit(f"Grab error: {e}")
                     error_log("CameraGrabWorker", e)
+
                     QThread.msleep(50)
 
                 QThread.msleep(10)
 
         except Exception as e:
+
             error_log("Camera Worker", e)
             self.status.emit(f"Camera error: {e}")
 
         finally:
+
             self._running = False
 
             try:
@@ -154,6 +238,7 @@ class CameraGrabWorker(QObject):
                 error_log("Camera Close", e)
 
             self._cam = None
+
             self.status.emit("Camera grabbing stopped")
 
     @pyqtSlot()
@@ -202,6 +287,10 @@ class Bridge(QObject):
             if not self.plc_status:
                 self.white_light_signal = False
                 self.uv_light_signal = False
+
+                self.white_light_process = False
+                self.uv_light_process = False
+
                 self.training_trigger.clear()
                 self.prediction_tigger.clear()
                 return
@@ -209,73 +298,169 @@ class Bridge(QObject):
             self.white_light_signal = bool(white_light_signal())
             self.uv_light_signal = bool(uv_light_signal())
 
-            if self.prediction_start:
-                if self.white_light_signal or self.uv_light_signal:
-                    # Worker consumes and clears this event
-                    self.prediction_tigger.set()
-                return
-
-            if not self.training_start:
+            if not (self.training_start or self.prediction_start):
                 self.training_trigger.clear()
+                self.prediction_tigger.clear()
                 return
 
             if not self.cam_worker:
                 return
 
             frame = self.cam_worker.get_latest_frame()
-            
+
             if frame is None:
                 return
 
+            # Reset processing flags when PLC signals go low
             if not self.white_light_signal:
                 self.white_light_process = False
 
             if not self.uv_light_signal:
                 self.uv_light_process = False
 
-            if (
-                self.white_light_signal
-                and not self.white_light_process
-            ):
-                if self.save_training_images(
-                    frame,
-                    self.job_id,
-                    "top_white",
-                    self.session_white_count + 1
+            # ================= TRAINING =================
+
+            if self.training_start:
+
+                if (
+                    self.white_light_signal
+                    and not self.white_light_process
                 ):
-                    self.session_white_count += 1
+
+                    if self.save_training_images(
+                        frame,
+                        self.job_id,
+                        "top_white",
+                        self.session_white_count + 1
+                    ):
+
+                        self.session_white_count += 1
+                        self.white_light_process = True
+
+                        self.training_trigger.set()
+
+                        white_light_result(1)
+
+                elif (
+                    self.uv_light_signal
+                    and not self.uv_light_process
+                ):
+
+                    if self.save_training_images(
+                        frame,
+                        self.job_id,
+                        "top_uv",
+                        self.session_uv_count + 1
+                    ):
+
+                        self.session_uv_count += 1
+                        self.uv_light_process = True
+
+                        self.training_trigger.set()
+
+                        uv_light_result(1)
+
+                return
+
+            # ================= PREDICTION =================
+
+            if self.prediction_start:
+
+                if (
+                    self.white_light_signal
+                    and not self.white_light_process
+                ):
+
                     self.white_light_process = True
-                    self.training_trigger.set()
 
-                    white_light_result(1)
+                    # Set trigger type BEFORE trigger event
+                    self.cam_worker.trigger_type = "white"
 
-            elif (
-                self.uv_light_signal
-                and not self.uv_light_process
-            ):
-                if self.save_training_images(
-                    frame,
-                    self.job_id,
-                    "top_uv",
-                    self.session_uv_count + 1
+                    self.prediction_tigger.set()
+
+                elif (
+                    self.uv_light_signal
+                    and not self.uv_light_process
                 ):
-                    self.session_uv_count += 1
+
                     self.uv_light_process = True
-                    self.training_trigger.set()
 
-                    uv_light_result(1)
+                    self.cam_worker.trigger_type = "uv"
 
-            else:
-                self.training_trigger.clear()
+                    self.prediction_tigger.set()
 
         except Exception as e:
+
             self.plc_status = False
             self.white_light_signal = False
             self.uv_light_signal = False
+
             self.training_trigger.clear()
             self.prediction_tigger.clear()
+
             error_log("PLC Connection Check", e)
 
+    @pyqtSlot(str)
+    def handle_prediction_result(self, data):
+
+        try:
+            result_data = json.loads(data)
+
+            trigger_type = result_data.get("trigger")
+            result = result_data.get("result")
+            ok = result_data.get("ok", False)
+
+            print("Prediction Result:", result_data)
+
+            # ---------------- ERROR HANDLING ----------------
+            if not ok or result == "ERROR":
+
+                error_log(
+                    "Prediction Result",
+                    result_data.get("message", "Prediction failed")
+                )
+
+                if trigger_type == "white":
+                    white_light_result(2)
+
+                elif trigger_type == "uv":
+                    uv_light_result(2)
+
+                return
+
+            # ---------------- WHITE PREDICTION ----------------
+            if trigger_type == "white":
+
+                if result == "BAD":
+                    white_light_result(2)
+
+                elif result == "GOOD":
+                    white_light_result(1)
+
+                else:
+                    white_light_result(2)
+
+            # ---------------- UV PREDICTION ----------------
+            elif trigger_type == "uv":
+
+                if result == "BAD":
+                    uv_light_result(2)
+
+                elif result == "GOOD":
+                    uv_light_result(1)
+
+                else:
+                    uv_light_result(2)
+
+            else:
+                error_log(
+                    "Prediction Result Handler",
+                    f"Unknown trigger type: {trigger_type}"
+                )
+
+        except Exception as e:
+            error_log("Prediction Result Handler", e)
+            
 
     def save_training_images(self, image, job_id, position, sequence):
         if image is None or image.size == 0:
@@ -586,13 +771,14 @@ class Bridge(QObject):
 
     @pyqtSlot(result=str)
     def startPrediction(self):
+
         try:
+
             if not ensure_connected():
                 return j({
                     "ok": False,
                     "message": "PLC Not Connected."
                 })
-
 
             if self.cam_thread and self.cam_thread.isRunning():
                 return j({
@@ -601,6 +787,9 @@ class Bridge(QObject):
                 })
 
             self.prediction_tigger.clear()
+
+            self.white_light_process = False
+            self.uv_light_process = False
 
             self.cam_thread = QThread()
 
@@ -615,16 +804,22 @@ class Bridge(QObject):
             self.cam_worker.frame_signal.connect(
                 self.frame_signal.emit
             )
-            
+
             self.cam_worker.cone_tip.connect(
-                        self.cone_tip.emit
-                    )
+                self.cone_tip.emit
+            )
+
+            # NEW: Prediction result -> Bridge
+            self.cam_worker.prediction_finished.connect(
+                self.handle_prediction_result
+            )
 
             self.cam_thread.started.connect(
                 self.cam_worker.start
             )
 
             self.prediction_start = True
+            self.training_start = False
 
             if not self.timer.isActive():
                 self.timer.start(20)
@@ -643,7 +838,7 @@ class Bridge(QObject):
             self.prediction_start = False
             self.prediction_tigger.clear()
 
-            error_log("Start Training", e)
+            error_log("Start Prediction", e)
 
             return j({
                 "ok": False,
@@ -655,8 +850,13 @@ class Bridge(QObject):
     def stopPrediction(self):
 
         try:
+
             self.prediction_start = False
+
             self.prediction_tigger.clear()
+
+            self.white_light_process = False
+            self.uv_light_process = False
 
             if self.timer.isActive():
                 self.timer.stop()
@@ -665,16 +865,16 @@ class Bridge(QObject):
                 self.cam_worker.stop()
 
             if self.cam_thread:
+
                 self.cam_thread.quit()
 
-                # Wait for camera worker to finish
                 stopped = self.cam_thread.wait(5000)
 
                 if not stopped:
                     return j({
                         "ok": False,
                         "stage": "stopping",
-                        "message": "Camera is still stopping. Check camera capture timeout."
+                        "message": "Camera is still stopping."
                     })
 
             self.cam_worker = None
@@ -817,7 +1017,6 @@ class Bridge(QObject):
 
         return None
 
-        
 
     def load_settings_json(self, path: Path) -> dict:
         path.parent.mkdir(parents=True, exist_ok=True)
