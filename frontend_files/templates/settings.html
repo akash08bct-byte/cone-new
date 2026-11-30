@@ -100,6 +100,34 @@
                 </div>
               </div>
               <div class="setting-row">
+                <div class="setting-label">
+                  <label for="exposure">Exposure time (&micro;s)</label>
+                  <span class="field-state" id="exposure_state">Editable</span>
+                  <small id="exposure_limits"></small>
+                </div>
+                <input id="exposure" type="number" min="0" max="150000" step="any" required aria-describedby="exposure_state exposure_limits">
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_exposure" aria-label="Save exposure time">Save</button>
+                  <button class="btn ghost" id="c_exposure" hidden aria-label="Edit exposure time">Edit</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label"><label for="min_exposure">Minimum exposure (&micro;s)</label><span class="field-state" id="min_exposure_state">Editable</span></div>
+                <input id="min_exposure" type="number" min="0" max="150000" step="any" required aria-describedby="min_exposure_state">
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_min_exposure" aria-label="Save minimum exposure">Save</button>
+                  <button class="btn ghost" id="c_min_exposure" hidden aria-label="Edit minimum exposure">Edit</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label"><label for="max_exposure">Maximum exposure (&micro;s)</label><span class="field-state" id="max_exposure_state">Editable</span></div>
+                <input id="max_exposure" type="number" min="0" max="150000" step="any" required aria-describedby="max_exposure_state">
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_max_exposure" aria-label="Save maximum exposure">Save</button>
+                  <button class="btn ghost" id="c_max_exposure" hidden aria-label="Edit maximum exposure">Edit</button>
+                </div>
+              </div>
+              <div class="setting-row">
                 <div class="setting-label"><label for="jobid">Job ID</label><span class="field-state" id="jobid_state">Editable</span></div>
                 <select id="jobid" required aria-describedby="jobid_state">
                   <option value="">Select a Job ID</option>

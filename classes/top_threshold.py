@@ -1,4 +1,5 @@
 import json
+import math
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from paths import SETTINGS_JSON
 DEFAULT_TOP_THRESHOLD = 80
 DEFAULT_TIP_THRESHOLD = 1
 CAMERA_NAMES = ("webcam", "lucid", "hikrobot", "basler", "econ")
+EXPOSURE_LIMITS = {"min_exposure": 0, "max_exposure": 150000}
 
 
 def _read_settings():
@@ -57,7 +59,29 @@ def read_setup_setting(key):
         return str(settings.get(key, "lucid")).strip().lower()
     if key == "jobid":
         return str(settings.get(key) or "")
+    if key == "exposure":
+        return _parse_exposure(settings[key]) if key in settings else ""
+    if key in EXPOSURE_LIMITS:
+        return settings.get(key, EXPOSURE_LIMITS[key])
     raise ValueError("Unknown setup setting.")
+
+
+def _parse_exposure(value):
+    try:
+        exposure = float(str(value).strip())
+        if math.isfinite(exposure) and 0 <= exposure <= EXPOSURE_LIMITS["max_exposure"]:
+            return exposure
+    except ValueError:
+        pass
+    raise ValueError("Enter an exposure time from 0 to 150000 microseconds.")
+
+
+def read_exposure_limits():
+    settings = _read_settings()
+    return {
+        "min": _parse_exposure(settings.get("min_exposure", EXPOSURE_LIMITS["min_exposure"])),
+        "max": _parse_exposure(settings.get("max_exposure", EXPOSURE_LIMITS["max_exposure"])),
+    }
 
 
 def write_setup_setting(key, value):
@@ -69,6 +93,19 @@ def write_setup_setting(key, value):
     elif key == "jobid":
         if not value:
             raise ValueError("Enter a job ID.")
+    elif key == "exposure":
+        value = _parse_exposure(value)
+        limits = read_exposure_limits()
+        if not limits["min"] <= value <= limits["max"]:
+            raise ValueError(
+                f'Enter an exposure time from {limits["min"]:g} to {limits["max"]:g} microseconds.'
+            )
+    elif key in EXPOSURE_LIMITS:
+        value = _parse_exposure(value)
+        limits = read_exposure_limits()
+        limits["min" if key == "min_exposure" else "max"] = value
+        if limits["min"] > limits["max"]:
+            raise ValueError("Minimum exposure must be less than or equal to maximum exposure.")
     else:
         raise ValueError("Unknown setup setting.")
     return _write_setting(key, value)

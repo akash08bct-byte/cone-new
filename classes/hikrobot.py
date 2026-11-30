@@ -184,7 +184,7 @@ class HikRobotCamera:
 
             
             # Optional: Set a default Exposure Time (e.g., 20ms = 20000us)
-            self.set_exposure(float(exposure) if exposure else float(save_exposure))
+            self.set_exposure(float(exposure if exposure is not None else save_exposure))
 
             # 5. Get Payload Size (Buffer Size)
             stInt = INTVALUE()

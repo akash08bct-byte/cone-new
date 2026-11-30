@@ -63,7 +63,7 @@ class LucidCamera:
             # Exposure
             try:
                 nodemap["ExposureAuto"].value = "Off"
-                desired_exposure = float(exposure) if exposure else float(save_exposure) # us
+                desired_exposure = float(exposure if exposure is not None else save_exposure)
                 min_exp = float(nodemap["ExposureTime"].min)
                 max_exp = float(nodemap["ExposureTime"].max)
                 exposure_to_set = float(np.clip(desired_exposure, min_exp, max_exp))

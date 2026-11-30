@@ -218,6 +218,9 @@ document.getElementById("shift_remove")?.addEventListener("click", async () => {
 
 const quickSettings = {
   camera_name: "camera_name",
+  exposure: "exposure",
+  min_exposure: "min_exposure",
+  max_exposure: "max_exposure",
   jobid: "jobid",
   cone_color: "color",
   cone_count: "count",
@@ -229,6 +232,18 @@ const jsonSettings = {
   camera_name: {
     load: () => bridge.get_setup_setting("camera_name"),
     save: (value) => bridge.set_setup_setting("camera_name", value)
+  },
+  exposure: {
+    load: () => bridge.get_setup_setting("exposure"),
+    save: (value) => bridge.set_setup_setting("exposure", value)
+  },
+  min_exposure: {
+    load: () => bridge.get_setup_setting("min_exposure"),
+    save: (value) => bridge.set_setup_setting("min_exposure", value)
+  },
+  max_exposure: {
+    load: () => bridge.get_setup_setting("max_exposure"),
+    save: (value) => bridge.set_setup_setting("max_exposure", value)
   },
   jobid: {
     load: loadJobSetting,
@@ -279,6 +294,9 @@ async function saveKey(key) {
       }
       $(key).value = result.value;
       applyLock(key, true);
+      if (key === "min_exposure" || key === "max_exposure") {
+        await loadJsonSetting("exposure", false);
+      }
     } else {
       await bridge.settings_save_key(key, $(key).value);
       applyLock(key, true);
@@ -323,15 +341,24 @@ async function loadJobSetting() {
   return saved;
 }
 
-async function loadJsonSetting(key) {
+async function loadJsonSetting(key, loadValue = true) {
   try {
     const result = JSON.parse(await jsonSettings[key].load());
     if (result.message) {
       toast(result.message);
       return;
     }
-    $(key).value = result.value;
-    applyLock(key, $(key).value !== "");
+    if (key === "exposure") {
+      const input = $("exposure");
+      const limits = result.limits;
+      input.min = limits.min;
+      input.max = limits.max;
+      $("exposure_limits").textContent = `${limits.min}–${limits.max} µs`;
+    }
+    if (loadValue) {
+      $(key).value = result.value;
+      applyLock(key, $(key).value !== "");
+    }
   } catch (err) {
     console.error(err);
     toast("Could not read this setting");
@@ -452,7 +479,7 @@ async function boot() {
 
   bindQuickButtons();
 
-  await Promise.all(Object.keys(jsonSettings).map(loadJsonSetting));
+  await Promise.all(Object.keys(jsonSettings).map((key) => loadJsonSetting(key)));
   await loadSavedGlobal();
 
   bindTipButtons();

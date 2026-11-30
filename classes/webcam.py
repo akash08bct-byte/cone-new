@@ -1,5 +1,7 @@
 import cv2
+import math
 import os
+from classes.logging import error_log
 
 TRAINING_FRAME_WIDTH = 2448
 TRAINING_FRAME_HEIGHT = 2048
@@ -19,8 +21,19 @@ class Webcam:
             self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, TRAINING_FRAME_HEIGHT)
             print("✅ Webcam Initialized Successfully")
 
-    def open(self,exposer = None):
-        return self.check_connection()
+    def open(self, exposure=None):
+        if not self.check_connection():
+            return False
+        if exposure is not None:
+            if os.name == "nt" and exposure > 0:
+                # DirectShow uses integer base-2 logarithms of seconds.
+                exposure_step = round(math.log2(exposure) - math.log2(1_000_000))
+                self.cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0)
+                if not self.cap.set(cv2.CAP_PROP_EXPOSURE, exposure_step):
+                    error_log("Webcam exposure", f"Camera rejected {exposure:g} microseconds.")
+            else:
+                error_log("Webcam exposure", f"Cannot apply {exposure:g} microseconds on this backend.")
+        return True
 
     def check_connection(self):
         return self.cap is not None and self.cap.isOpened()

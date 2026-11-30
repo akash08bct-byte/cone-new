@@ -14,7 +14,7 @@ from classes.shifts import add_shift, list_shifts, remove_shift
 from classes.PreB7 import prediction_process
 from classes.tip_images import TIP_FOLDER_NAME, list_tip_images, save_tip_image
 from classes.top_threshold import (
-    read_tip_selection, write_tip_selection,
+    read_exposure_limits, read_tip_selection, write_tip_selection,
     read_setup_setting, read_tip_threshold, read_top_threshold,
     write_setup_setting, write_tip_threshold, write_top_threshold,
 )
@@ -934,30 +934,25 @@ class Bridge(QObject):
         Do not use self.web_view here.
         Do not use old self.cam here.
         """
-        exposure = None
+        try:
+            saved_exposure = read_setup_setting("exposure")
+        except (ValueError, OSError) as exc:
+            error_log("Read camera exposure", exc)
+            return None
+        exposure = None if saved_exposure == "" else saved_exposure
+        
 
         try:
             cam = self._new_camera_instance()
 
             if cam is not None:
                 try:
-                    if exposure is not None:
-                        ok = cam.open(exposure)
-                    else:
-                        ok = cam.open()
-                except TypeError as e:
-                    error_log("Error",e)
-                    ok = cam.open()
+                    if cam.open(exposure):
+                        return cam
+                except Exception as exc:
+                    error_log("Open camera", exc)
 
-                if ok:
-                    print("✅ Main camera opened in worker")
-                    return cam
-
-                try:
-                    cam.close()
-                except Exception as e:
-                    error_log("Error",e)
-                    pass
+                cam.close()
 
         except Exception as e:
             error_log("Error",e)
@@ -967,7 +962,7 @@ class Bridge(QObject):
         try:
             idx = self.settings.get("camera_index", 0)
             cam = Webcam(index=int(idx))
-            ok = cam.open()
+            ok = cam.open(exposure)
             print(f"⚠️ Worker: Webcam.open({idx}) = {ok}")
             if ok:
                 return cam
@@ -1063,7 +1058,10 @@ class Bridge(QObject):
     @pyqtSlot(str, result=str)
     def get_setup_setting(self, key):
         try:
-            return j({"value": read_setup_setting(key)})
+            data = {"value": read_setup_setting(key)}
+            if key == "exposure":
+                data["limits"] = read_exposure_limits()
+            return j(data)
         except (ValueError, OSError) as exc:
             error_log("Read setup setting", exc)
             return j({"message": "Could not read this setting."})
