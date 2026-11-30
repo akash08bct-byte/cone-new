@@ -1,3 +1,4 @@
+import torch
 import os
 import sys
 
@@ -19,6 +20,7 @@ from PyQt5.QtWidgets import QApplication
 from classes.hardware import get_hardware_id
 from pathlib import Path
 from classes.bridge import Bridge
+from classes.tip_images import tip_folder
 from paths import INDEX_PAGE,REPORT_PAGE,TEMPLATES_DIR,SETTINGS_JSON,LICENSE_FILE,KEY_GENERATE
 # ✅ If you use QWebEngine (controller), keep these to avoid GPU context loss
 import json
@@ -72,6 +74,11 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._on_exit_callback = on_exit_callback
         self._was_minimized = False
+
+        try:
+            tip_folder()
+        except (OSError, ValueError, RuntimeError) as exc:
+            error_log("Initialize tip image folder", exc)
 
         self.setWindowTitle("TTS / ConeI v2")
 

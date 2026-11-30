@@ -1,5 +1,8 @@
 {
-    "camera_name" : "webcam",
-    "jobid" : "gg_hh_jj",
-    "threashold" : 80
+    "camera_name": "webcam",
+    "jobid": "gg_hh_jj",
+    "threashold": 80,
+    "tip_images_selected": [
+        "1795692715850095400_000021.bmp"
+    ]
 }

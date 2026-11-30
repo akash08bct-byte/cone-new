@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import sys
 from pathlib import Path
 from PyQt5.QtCore import QObject, pyqtSlot, pyqtSignal, QThread, QTimer, QUrl, QProcess
@@ -7,7 +8,14 @@ import threading
 import cv2
 import base64
 from classes.split_thread import split_thread_tip
+from classes.shifts import add_shift, list_shifts, remove_shift
 from classes.PreB7 import prediction_process
+from classes.tip_images import TIP_FOLDER_NAME, list_tip_images, save_tip_image
+from classes.top_threshold import (
+    read_tip_selection, write_tip_selection,
+    read_setup_setting, read_tip_threshold, read_top_threshold,
+    write_setup_setting, write_tip_threshold, write_top_threshold,
+)
 # from classes.plc import plc_check, white_light_signal, uv_light_signal
 from classes.Plc_connection import machine_status, uv_light_signal, white_light_signal, uv_light_result, white_light_result, ensure_connected
 # Project Imports
@@ -115,9 +123,15 @@ class CameraGrabWorker(QObject):
                     "tip": tip_data
                 }))
 
+            if tip_data:
+                try:
+                    save_tip_image(base64.b64decode(tip_data))
+                except (OSError, ValueError, RuntimeError) as exc:
+                    error_log("Save captured tip image", exc)
+
             result, value = prediction_process(
                 self.prediction_path,
-                80,
+                read_top_threshold(),
                 self.cone
             )
 
@@ -474,7 +488,10 @@ class Bridge(QObject):
     @pyqtSlot(result=str)
     def training_job_options(self):
         try:
-            jobs = sorted(folder.name for folder in TRAINING_IMG.iterdir() if folder.is_dir())
+            jobs = sorted(
+                folder.name for folder in TRAINING_IMG.iterdir()
+                if folder.is_dir() and folder.name.casefold() != TIP_FOLDER_NAME
+            )
         except FileNotFoundError:
             return j([])
         except OSError as exc:
@@ -486,7 +503,7 @@ class Bridge(QObject):
     def _saved_training_job(self, job_id):
         root = TRAINING_IMG.resolve()
         job = root / job_id
-        if job.parent != root or job.resolve() != job or not job.is_dir():
+        if job.name.casefold() == TIP_FOLDER_NAME or job.parent != root or job.resolve() != job or not job.is_dir():
             raise ValueError("The selected training job folder could not be found.")
         return job
 
@@ -625,6 +642,9 @@ class Bridge(QObject):
                 self.job_id = job
             else:
                 self.job_id = f"{job}_{material}_{count}"
+
+            if self.job_id.casefold() == TIP_FOLDER_NAME:
+                return j({"ok": False, "message": "That folder is reserved for tip images."})
 
             if not ensure_connected():
                 return j({
@@ -1049,6 +1069,140 @@ class Bridge(QObject):
     @pyqtSlot()
     def showHome(self):
         self.main_window.load_page(INDEX_PAGE)
+
+    @pyqtSlot(result=str)
+    def get_top_threshold(self):
+        try:
+            return j({"value": read_top_threshold()})
+        except (ValueError, TypeError, OSError) as exc:
+            error_log("Read top threshold", exc)
+            return j({"message": "Could not read the top threshold."})
+
+    @pyqtSlot(str, result=str)
+    def set_top_threshold(self, value):
+        try:
+            return j({"value": write_top_threshold(value)})
+        except ValueError as exc:
+            return j({"message": str(exc)})
+        except (TypeError, OSError) as exc:
+            error_log("Save top threshold", exc)
+            return j({"message": "Could not save the top threshold."})
+
+    @pyqtSlot(result=str)
+    def get_tip_threshold(self):
+        try:
+            return j({"value": read_tip_threshold()})
+        except (ValueError, TypeError, OSError) as exc:
+            error_log("Read tip threshold", exc)
+            return j({"message": "Could not read the tip threshold."})
+
+    @pyqtSlot(str, result=str)
+    def set_tip_threshold(self, value):
+        try:
+            return j({"value": write_tip_threshold(value)})
+        except ValueError as exc:
+            return j({"message": str(exc)})
+        except (TypeError, OSError) as exc:
+            error_log("Save tip threshold", exc)
+            return j({"message": "Could not save the tip threshold."})
+
+    @pyqtSlot(str, result=str)
+    def get_setup_setting(self, key):
+        try:
+            return j({"value": read_setup_setting(key)})
+        except (ValueError, OSError) as exc:
+            error_log("Read setup setting", exc)
+            return j({"message": "Could not read this setting."})
+
+    @pyqtSlot(str, str, result=str)
+    def set_setup_setting(self, key, value):
+        try:
+            return j({"value": write_setup_setting(key, value)})
+        except ValueError as exc:
+            return j({"message": str(exc)})
+        except OSError as exc:
+            error_log("Save setup setting", exc)
+            return j({"message": "Could not save this setting."})
+
+    @pyqtSlot(result=str)
+    def shift_list(self):
+        try:
+            return j(list_shifts())
+        except sqlite3.Error as exc:
+            error_log("List shifts", exc)
+            return j({"message": "Could not load shifts."})
+
+    @pyqtSlot(str, str, str, result=str)
+    def shift_add(self, name, start, end):
+        try:
+            add_shift(name, start, end)
+            return "OK"
+        except ValueError as exc:
+            return str(exc)
+        except sqlite3.Error as exc:
+            error_log("Add shift", exc)
+            return "Could not add the shift."
+
+    @pyqtSlot(str, result=str)
+    def shift_delete(self, shift_id):
+        try:
+            remove_shift(shift_id)
+            return "OK"
+        except ValueError as exc:
+            return str(exc)
+        except sqlite3.Error as exc:
+            error_log("Remove shift", exc)
+            return "Could not remove the shift."
+
+    @pyqtSlot(result=str)
+    def get_tip_images(self):
+        try:
+            images = list_tip_images()
+            selected = read_tip_selection()
+            return j({
+                "items": [
+                    {"name": image.name, "url": QUrl.fromLocalFile(str(image)).toString()}
+                    for image in images
+                ],
+                "selected": [image.name for image in images if image.name in selected],
+            })
+        except (OSError, ValueError, RuntimeError) as exc:
+            error_log("List tip images", exc)
+            return j({"message": "Could not load tip images."})
+
+    @pyqtSlot(str, result=str)
+    def save_tip_image_selection(self, payload):
+        try:
+            names = json.loads(payload)
+            if not isinstance(names, list) or len(names) > 1:
+                return j({"message": "Select one tip image to save."})
+            if names and not any(image.name == names[0] for image in list_tip_images()):
+                return j({"message": "The selected tip image is no longer available."})
+            write_tip_selection(names)
+            return j({"selected": names})
+        except (OSError, ValueError, RuntimeError) as exc:
+            error_log("Save tip selection", exc)
+            return j({"message": "Could not save the tip image selection."})
+
+    @pyqtSlot(str, result=str)
+    def delete_good_images(self, payload):
+        try:
+            names = json.loads(payload)
+            if not isinstance(names, list):
+                raise ValueError("Expected a list of tip image names.")
+            deleted = []
+            for image in list_tip_images():
+                if image.name in names:
+                    image.unlink()
+                    deleted.append(image.name)
+            saved = read_tip_selection()
+            remaining = [name for name in saved if name not in deleted]
+            if remaining != saved:
+                write_tip_selection(remaining)
+            return j({"deleted": deleted})
+        except (OSError, ValueError, RuntimeError) as exc:
+            error_log("Delete tip images", exc)
+            return j({"message": "Could not delete the selected tip images."})
 
     @pyqtSlot()
     def showSetting(self):

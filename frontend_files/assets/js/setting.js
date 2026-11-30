@@ -13,7 +13,7 @@ new QWebChannel(qt.webChannelTransport, function(channel) {
     });
   }
 
-  bridge.colorList.connect(colors => {
+  bridge.colorList?.connect(colors => {
     colorSelect.innerHTML = "";
     colors.forEach(c => {
       const opt = document.createElement("option");
@@ -23,11 +23,11 @@ new QWebChannel(qt.webChannelTransport, function(channel) {
     });
 
     if (colors.length > 0) {
-      bridge.loadCounts(colors[0]);
+      bridge.loadCounts?.(colors[0]);
     }
   });
 
-  bridge.countList.connect(counts => {
+  bridge.countList?.connect(counts => {
     countSelect.innerHTML = "";
     counts.forEach(c => {
       const opt = document.createElement("option");
@@ -43,11 +43,11 @@ new QWebChannel(qt.webChannelTransport, function(channel) {
   
 
   colorSelect.addEventListener("change", () => {
-    bridge.loadCounts(colorSelect.value);
+    bridge.loadCounts?.(colorSelect.value);
   });
 
   /* ---------- INIT ---------- */
-  bridge.loadColors();
+  bridge.loadColors?.();
   refreshStorage();
   setInterval(refreshStorage, 30000);
 
@@ -65,12 +65,14 @@ const show = (id, on) => {
   el.style.display = on ? "" : "none";
 };
 
+let toastTimer;
 const toast = (msg) => {
   const t = $("toast");
   if (!t) return;
   t.textContent = msg;
   t.classList.add("show");
-  setTimeout(() => t.classList.remove("show"), 1400);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2800);
 };
 
 function openHomePage() {
@@ -141,46 +143,60 @@ function fmtTime(t) {
 async function refreshShiftList() {
   if (!bridge || !bridge.shift_list) return;
 
-  bridge.shift_list(function(resp) {
-    // resp should be JSON string
-    let data = [];
-    try { data = JSON.parse(resp); } catch(e){ data = []; }
+  try {
+    const data = JSON.parse(await bridge.shift_list());
+    if (!Array.isArray(data)) {
+      toast(data.message || "Could not load shifts.");
+      return;
+    }
 
     const tbody = document.getElementById("shift_tbody");
     tbody.innerHTML = "";
+    setSelectedShift(null, "None");
 
     if (!data.length) {
-      tbody.innerHTML = `<tr><td colspan="5" style="padding:12px; opacity:0.8;">No shifts added</td></tr>`;
-      setSelectedShift(null, "None");
+      tbody.innerHTML = '<tr><td colspan="5">No shifts added</td></tr>';
       return;
     }
 
     data.forEach(row => {
       const tr = document.createElement("tr");
-      tr.style.cursor = "pointer";
-      tr.innerHTML = `
-        <td style="padding:10px; border-top:1px solid rgba(255,255,255,0.06);">${row.id}</td>
-        <td style="padding:10px; border-top:1px solid rgba(255,255,255,0.06);">${row.shift_name || ""}</td>
-        <td style="padding:10px; border-top:1px solid rgba(255,255,255,0.06);">${fmtTime(row.start_time)}</td>
-        <td style="padding:10px; border-top:1px solid rgba(255,255,255,0.06);">${fmtTime(row.end_time)}</td>
-        <td style="padding:10px; border-top:1px solid rgba(255,255,255,0.06);">${row.status == 1 ? "Active" : "Inactive"}</td>
-      `;
+      tr.insertCell().textContent = row.id;
+
+      const select = document.createElement("button");
+      select.type = "button";
+      select.className = "shift-select";
+      select.textContent = row.shift_name || "Unnamed shift";
+      select.setAttribute("aria-pressed", "false");
+      select.setAttribute("aria-label", `Select ${select.textContent}, shift ${row.id}`);
+      tr.insertCell().appendChild(select);
+
+      tr.insertCell().textContent = fmtTime(row.start_time);
+      tr.insertCell().textContent = fmtTime(row.end_time);
+      tr.insertCell().textContent = row.status == 1 ? "Active" : "Inactive";
 
       tr.onclick = () => {
-        // highlight selection
-        [...tbody.children].forEach(x => x.style.background = "");
-        tr.style.background = "rgba(94,19,40,0.28)";
-        setSelectedShift(row.id, `${row.shift_name} (#${row.id})`);
+        const previous = tbody.querySelector(".is-selected");
+        if (previous) {
+          previous.classList.remove("is-selected");
+          previous.querySelector(".shift-select").setAttribute("aria-pressed", "false");
+        }
+        tr.classList.add("is-selected");
+        select.setAttribute("aria-pressed", "true");
+        setSelectedShift(row.id, `${select.textContent} (#${row.id})`);
       };
 
       tbody.appendChild(tr);
     });
-  });
+  } catch (err) {
+    console.error(err);
+    toast("Could not load shifts.");
+  }
 }
 
 
 // Add shift
-document.getElementById("shift_add")?.addEventListener("click", async () => {
+document.getElementById("shift_add")?.addEventListener("click", async (event) => {
   if (!bridge?.shift_add) return toast("Bridge not ready");
 
   const name  = document.getElementById("shift_name").value.trim();
@@ -191,6 +207,8 @@ document.getElementById("shift_add")?.addEventListener("click", async () => {
   if (!start) return toast("Select start time");
   if (!end) return toast("Select end time");
 
+  const button = event.currentTarget;
+  button.disabled = true;
   try {
     const resp = await bridge.shift_add(name, start, end);   // ✅ correct
     if (resp === "OK") {
@@ -205,6 +223,8 @@ document.getElementById("shift_add")?.addEventListener("click", async () => {
   } catch (e) {
     console.error(e);
     toast("Failed");
+  } finally {
+    button.disabled = false;
   }
 });
 
@@ -228,132 +248,141 @@ document.getElementById("shift_remove")?.addEventListener("click", async () => {
   }
 });
 
-const rangeOptions = (n = 50) =>
-  Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("");
+const quickSettings = {
+  camera_name: "camera_name",
+  jobid: "jobid",
+  cone_color: "color",
+  cone_count: "count",
+  top_threshold: "top_threshold",
+  tip_threshold: "tip_threshold"
+};
 
-/* ===================================================
-   BOOT + TAB NAVIGATION
-=================================================== */
-// async function boot() {
-//   // Tabs: only quick + entry (your entry section is commented now, but keep safe)
-//   document.querySelectorAll(".tab").forEach((btn) => {
-//     btn.addEventListener("click", () => {
-//       document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-//       btn.classList.add("active");
-//       const key = btn.dataset.sub; // quick | entry
-//       show("sub-quick", key === "quick");
-//       show("sub-entry", key === "entry");
-//     });
-//   });
-
-//   // Fill dropdown ranges (you can change counts here)
-//   if ($("cone_color")) $("cone_color").innerHTML = rangeOptions(20);      // example: 1..20 colors
-//   if ($("cone_count")) $("cone_count").innerHTML = rangeOptions(50);      // 1..50
-//   if ($("tip_confidence")) $("tip_confidence").innerHTML = rangeOptions(100); // 1..100
-//   if ($("top_confidence")) $("top_confidence").innerHTML = rangeOptions(100);
-//   if ($("bottom_confidence")) $("bottom_confidence").innerHTML = rangeOptions(100);
-
-//   bindQuickButtons();
-//   await loadSavedGlobal();
-// }
-
-/* ===================================================
-   QUICK SETUP BUTTONS
-=================================================== */
-function bindQuickButtons() {
-  // Save
-  if ($("s_color")) $("s_color").onclick = () => saveKey("cone_color", $("cone_color").value);
-  if ($("s_count")) $("s_count").onclick = () => saveKey("cone_count", $("cone_count").value);
-  if ($("s_tip_confidence")) $("s_tip_confidence").onclick = () => saveKey("tip_confidence", $("tip_confidence").value);
-  if ($("s_top_confidence")) $("s_top_confidence").onclick = () => saveKey("top_confidence", $("top_confidence").value);
-  if ($("s_bottom_confidence")) $("s_bottom_confidence").onclick = () => saveKey("bottom_confidence", $("bottom_confidence").value);
-
-  // Unlock (✖)
-  if ($("c_color")) $("c_color").onclick = () => unlockKey("cone_color", "cone_color", "s_color");
-  if ($("c_count")) $("c_count").onclick = () => unlockKey("cone_count", "cone_count", "s_count");
-  if ($("c_tip_confidence")) $("c_tip_confidence").onclick = () => unlockKey("tip_confidence", "tip_confidence", "s_tip_confidence");
-  if ($("c_top_confidence")) $("c_top_confidence").onclick = () => unlockKey("top_confidence", "top_confidence", "s_top_confidence");
-  if ($("c_bottom_confidence")) $("c_bottom_confidence").onclick = () => unlockKey("bottom_confidence", "bottom_confidence", "s_bottom_confidence");
-}
-
-async function unlockKey(key, ctrlId, saveBtnId) {
-  try {
-    if (bridge && bridge.settings_unlock) {
-      await bridge.settings_unlock(key); // global
-    }
-  } catch (e) {
-    console.error(e);
+const jsonSettings = {
+  camera_name: {
+    load: () => bridge.get_setup_setting("camera_name"),
+    save: (value) => bridge.set_setup_setting("camera_name", value)
+  },
+  jobid: {
+    load: loadJobSetting,
+    save: (value) => bridge.set_setup_setting("jobid", value)
+  },
+  top_threshold: {
+    load: () => bridge.get_top_threshold(),
+    save: (value) => bridge.set_top_threshold(value)
+  },
+  tip_threshold: {
+    load: () => bridge.get_tip_threshold(),
+    save: (value) => bridge.set_tip_threshold(value)
   }
+};
 
-  const ctrl = $(ctrlId);
-  const btn = $(saveBtnId);
-
-  if (ctrl) { ctrl.disabled = false; ctrl.style.opacity = 1.0; }
-  if (btn)  { btn.disabled = false; btn.style.opacity = 1.0; }
-
-  toast("Unlocked");
+function bindQuickButtons() {
+  for (const [key, suffix] of Object.entries(quickSettings)) {
+    $(`s_${suffix}`).onclick = () => saveKey(key);
+    $(`c_${suffix}`).onclick = () => unlockKey(key);
+  }
 }
 
-async function saveKey(key, value) {
+async function unlockKey(key) {
+  const edit = $(`c_${quickSettings[key]}`);
+  edit.disabled = true;
   try {
-    if (!bridge || !bridge.settings_save_key) {
-      toast("Bridge missing settings_save_key()");
-      return;
-    }
-
-    await bridge.settings_save_key(key, String(value));
-    toast("Saved ✓");
-
-    // Lock the current field (disable select + save button)
-    const map = {
-      cone_color: ["cone_color", "s_color"],
-      cone_count: ["cone_count", "s_count"],
-      tip_confidence: ["tip_confidence", "s_tip_confidence"],
-      top_confidence: ["top_confidence", "s_top_confidence"],
-      bottom_confidence: ["bottom_confidence", "s_bottom_confidence"]
-    };
-
-    if (map[key]) {
-      const [ctrl, btn] = map[key];
-      if ($(ctrl)) { $(ctrl).disabled = true; $(ctrl).style.opacity = 0.6; }
-      if ($(btn))  { $(btn).disabled = true; $(btn).style.opacity = 0.6; }
-    }
-
-    await loadSavedGlobal();
+    if (!jsonSettings[key]) await bridge.settings_unlock(key);
+    applyLock(key, false);
+    $(key).focus();
   } catch (err) {
     console.error(err);
-    toast("Save failed");
+    toast("Could not unlock this setting");
+  } finally {
+    edit.disabled = false;
   }
 }
 
-/* ===================================================
-   LOAD SAVED VALUES + LOCK STATE
-=================================================== */
-async function loadSavedGlobal() {
+async function saveKey(key) {
+  const save = $(`s_${quickSettings[key]}`);
+  save.disabled = true;
   try {
-    if (!bridge || !bridge.settings_get_all) return;
+    if (jsonSettings[key]) {
+      if (!$(key).reportValidity()) return;
+      const result = JSON.parse(await jsonSettings[key].save($(key).value));
+      if (result.message) {
+        toast(result.message);
+        return;
+      }
+      $(key).value = result.value;
+      applyLock(key, true);
+    } else {
+      await bridge.settings_save_key(key, $(key).value);
+      applyLock(key, true);
+      await loadSavedGlobal(key);
+    }
+    const action = $(`c_${quickSettings[key]}`);
+    (action.hidden ? save : action).focus();
+    toast("Setting saved");
+  } catch (err) {
+    console.error(err);
+    toast("Could not save this setting");
+  } finally {
+    save.disabled = false;
+  }
+}
 
-    const raw = await bridge.settings_get_all(); // JSON string
-    const data = JSON.parse(raw || "{}");
+async function loadJobSetting() {
+  const saved = await bridge.get_setup_setting("jobid");
+  const current = JSON.parse(saved).value;
+  const select = $("jobid");
+  const jobs = new Set();
+  try {
+    const data = JSON.parse(await bridge.training_job_options());
+    for (const { job_id: id } of data) {
+      if (id) jobs.add(id);
+    }
+  } catch (err) {
+    console.error("Could not load saved jobs", err);
+    select.options[0].textContent = "Could not load jobs";
+  }
 
-    const v = data.values || {};
-    const locked = data.locked || {};
+  if (current) jobs.add(current);
+  if (jobs.size === 0 && select.options[0].textContent === "Select a Job ID") {
+    select.options[0].textContent = "No saved jobs";
+  }
+  for (const id of jobs) {
+    const option = document.createElement("option");
+    option.value = id;
+    option.textContent = id;
+    select.appendChild(option);
+  }
+  return saved;
+}
 
-    // set values if present
-    if ($("cone_color") && v.cone_color != null) $("cone_color").value = String(v.cone_color);
-    if ($("cone_count") && v.cone_count != null) $("cone_count").value = String(v.cone_count);
-    if ($("tip_confidence") && v.tip_confidence != null) $("tip_confidence").value = String(v.tip_confidence);
-    if ($("top_confidence") && v.top_confidence != null) $("top_confidence").value = String(v.top_confidence);
-    if ($("bottom_confidence") && v.bottom_confidence != null) $("bottom_confidence").value = String(v.bottom_confidence);
+async function loadJsonSetting(key) {
+  try {
+    const result = JSON.parse(await jsonSettings[key].load());
+    if (result.message) {
+      toast(result.message);
+      return;
+    }
+    $(key).value = result.value;
+    applyLock(key, $(key).value !== "");
+  } catch (err) {
+    console.error(err);
+    toast("Could not read this setting");
+  }
+}
 
-    // apply lock state
-    applyLock("cone_color", "cone_color", "s_color", toBool(locked.cone_color));
-    applyLock("cone_count", "cone_count", "s_count", toBool(locked.cone_count));
-    applyLock("tip_confidence", "tip_confidence", "s_tip_confidence", toBool(locked.tip_confidence));
-    applyLock("top_confidence", "top_confidence", "s_top_confidence", toBool(locked.top_confidence));
-    applyLock("bottom_confidence", "bottom_confidence", "s_bottom_confidence", toBool(locked.bottom_confidence));
-  } catch (e) {
-    console.error(e);
+async function loadSavedGlobal(savedKey) {
+  try {
+    if (!bridge?.settings_get_all) return;
+    const raw = await bridge.settings_get_all();
+    const { values = {}, locked = {} } = JSON.parse(raw || "{}");
+
+    for (const key of savedKey ? [savedKey] : Object.keys(quickSettings)) {
+      if (jsonSettings[key]) continue;
+      if (values[key] != null) $(key).value = String(values[key]);
+      applyLock(key, toBool(locked[key]));
+    }
+  } catch (err) {
+    console.error(err);
   }
 }
 
@@ -367,20 +396,15 @@ const toBool = (x) => {
   return false;
 };
 
-function applyLock(key, ctrlId, btnId, isLocked) {
-  const ctrl = $(ctrlId);
-  const btn = $(btnId);
-  if (!ctrl || !btn) return;
-
-  if (isLocked) {
-    ctrl.disabled = true; ctrl.style.opacity = 0.6;
-    btn.disabled  = true; btn.style.opacity  = 0.6;
-  } else {
-    ctrl.disabled = false; ctrl.style.opacity = 1.0;
-    btn.disabled  = false; btn.style.opacity  = 1.0;
-  }
+function applyLock(key, isLocked) {
+  const suffix = quickSettings[key];
+  $(key).disabled = isLocked;
+  $(`s_${suffix}`).hidden = isLocked;
+  $(`c_${suffix}`).hidden = !isLocked;
+  const state = $(`${key}_state`);
+  state.textContent = isLocked ? "Locked" : "Editable";
+  state.classList.toggle("is-locked", isLocked);
 }
-
 
 // ---------------- Tip Images State ----------------
 let TIP_IMAGES = [];              // [{name, url}]
@@ -389,164 +413,81 @@ let TIP_SELECTED = new Set();     // Set of filenames
 function updateTipCount() {
   const el = $("tip_count");
   if (el) el.textContent = String(TIP_SELECTED.size);
+  $("tip_save").disabled = TIP_SELECTED.size !== 1;
+  $("tip_delete").disabled = TIP_SELECTED.size === 0;
 }
-
-function tipCardHTML(item, checked) {
-  return `
-    <div class="tip-card">
-      <label style="cursor:pointer;">
-        <input type="checkbox"
-               class="imageCheckBox"
-               data-name="${item.name}"
-               ${checked ? "checked" : ""}>
-
-        <div class="cone-img-wrap" style="margin-top:6px;">
-          <img src="${item.url}" alt="${item.name}" class="ConeImageStyle">
-        </div>
-       
-      </label>
-    </div>
-  `;
-}
-
-
 
 function renderTipImages() {
-  const wrap = document.getElementById("defectImageContainer");
-  if (!wrap) return;
+  const gallery = $("defectImageContainer");
+  if (!gallery) return;
 
-  wrap.innerHTML = TIP_IMAGES.map(item => `
-    <div class="tip-card">
-      <label style="cursor:pointer;">
-        <input type="checkbox"
-               class="imageCheckBox"
-               data-name="${item.name}"
-               ${TIP_SELECTED.has(item.name) ? "checked" : ""}>
+  gallery.textContent = "";
+  if (!TIP_IMAGES.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "No tip images available.";
+    gallery.appendChild(empty);
+  }
 
-        <div class="cone-img-wrap">
-          <img src="${item.url}" class="ConeImageStyle">
-        </div>
+  TIP_IMAGES.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "tip-card";
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "imageCheckBox";
+    checkbox.checked = TIP_SELECTED.has(item.name);
+    checkbox.setAttribute("aria-label", `Select ${item.name}`);
 
-      </label>
-    </div>
-  `).join("");
+    const preview = document.createElement("div");
+    preview.className = "cone-img-wrap";
+    const image = document.createElement("img");
+    image.className = "ConeImageStyle";
+    image.src = item.url;
+    image.alt = "";
+    preview.appendChild(image);
+    const name = document.createElement("span");
+    name.className = "tip-filename";
+    name.textContent = item.name;
+    name.title = item.name;
+    label.append(checkbox, preview, name);
+    card.appendChild(label);
+    gallery.appendChild(card);
 
-  // checkbox change handler
-  wrap.querySelectorAll(".imageCheckBox").forEach(cb => {
-    cb.addEventListener("change", () => {
-      const name = cb.dataset.name;
-      if (cb.checked) {
-        TIP_SELECTED.add(name);
-      } else {
-        TIP_SELECTED.delete(name);
-      }
-    updateTipCount();                 // ✅ FIX: update count immediately
-    // await saveTipSelectedSilently();  // ✅ optional: keep backend synced
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) TIP_SELECTED.add(item.name);
+      else TIP_SELECTED.delete(item.name);
+      updateTipCount();
     });
   });
-  updateTipCount()
+  updateTipCount();
 }
-
-
-async function deleteSelectedTipImages() {
-  try {
-    if (!bridge?.delete_good_images) {
-      toast("Bridge missing delete_good_images()");
-      return;
-    }
-
-    const list = Array.from(TIP_SELECTED);
-    if (list.length === 0) {
-      toast("No images selected");
-      return;
-    }
-
-    const res = await bridge.delete_good_images(JSON.stringify(list));
-    const data = JSON.parse(res || "{}");
-
-    TIP_SELECTED.clear();
-
-    // reload images from backend
-    await loadTipImagesFromBackend();
-
-    // clear saved selection
-    if (bridge?.settings_save_key) {
-      await bridge.settings_save_key("tip_images_selected", JSON.stringify([]));
-    }
-
-    toast(`Deleted ${data.deleted?.length || 0} image(s) ✓`);
-  } catch (e) {
-    console.error(e);
-    toast("Delete failed");
-  }
-  updateTipCount()
-}
-
-
-// Optional helper: live-save without toast spam
-async function saveTipSelectedSilently() {
-  try {
-    if (!bridge?.settings_save_key) return;
-    await bridge.settings_save_key("tip_images_selected", JSON.stringify(Array.from(TIP_SELECTED)));
-  } catch {}
-}
-
-
-function bindTipRefreshButton() {
-  const refreshBtn = document.getElementById("tip_refresh");
-  if (!refreshBtn) return;
-
-  refreshBtn.onclick = async () => {
-    try {
-      if (!bridge || !bridge.get_tip_images) {
-        toast("Bridge not ready");
-        return;
-      }
-
-      toast("Refreshing images...");
-      await loadTipImagesFromBackend();   // already exists in your code
-      toast("Tip images refreshed ✓");
-
-    } catch (e) {
-      console.error("Tip refresh error:", e);
-      toast("Failed to refresh images");
-    }
-  };
-}
-
-
-
 
 // ---------------- BOOT ----------------
 async function boot() {
   // tabs
-  document.querySelectorAll(".tab[data-sub]").forEach((btn) => {
+  const tabs = document.querySelectorAll(".settings-tabs .tab");
+  tabs.forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab[data-sub]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const key = btn.dataset.sub; // quick | entry
-      show("sub-quick", key === "quick");
-      show("sub-entry", key === "entry");
-      show("sub-shift", key === "shift");
-      if (key === "shift") {
+      tabs.forEach((tab) => {
+        const active = tab === btn;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-pressed", String(active));
+        show(tab.getAttribute("aria-controls"), active);
+      });
+      if (btn.dataset.sub === "shift") {
         refreshShiftList();  
       }
     });
   });
 
-  // Fill dropdown ranges (you can change counts here)
-  // if ($("cone_color")) $("cone_color").innerHTML = rangeOptions(20);      // example: 1..20 colors
-  // if ($("cone_count")) $("cone_count").innerHTML = rangeOptions(50);      // 1..50
-  if ($("tip_confidence")) $("tip_confidence").innerHTML = rangeOptions(15); // 1..100
-  if ($("top_confidence")) $("top_confidence").innerHTML = rangeOptions(85);
-  if ($("bottom_confidence")) $("bottom_confidence").innerHTML = rangeOptions(85);
 
   bindQuickButtons();
 
+  await Promise.all(Object.keys(jsonSettings).map(loadJsonSetting));
   await loadSavedGlobal();
 
   bindTipButtons();
-  bindTipRefreshButton();
 
   // Load from backend: images + selected list
   await loadTipImagesFromBackend();
@@ -572,75 +513,53 @@ if (mailBtn) {
 
 // ---------------- Tip Buttons ----------------
 function bindTipButtons() {
-  const saveBtn = $("tip_save");
-  const deleteBtn = $("tip_delete");
-  const clearBtn = $("tip_clear");
-
-  if (saveBtn) {
-    saveBtn.onclick = async () => {
-      try {
-        if (!bridge?.settings_save_key) {
-          toast("Bridge missing settings_save_key()");
-          return;
-        }
-        const list = Array.from(TIP_SELECTED);
-        await bridge.settings_save_key("tip_images_selected", JSON.stringify(list));
-        toast("Saved ✓");
-      } catch (e) {
-        console.error(e);
-        toast("Save failed");
-      }
-    };
-  }
-
-  if (deleteBtn) {
-    deleteBtn.onclick = deleteSelectedTipImages;
-  }
-
-  if (clearBtn) {
-    clearBtn.onclick = async () => {
-      TIP_SELECTED.clear();
-      renderTipImages();
-      try {
-        if (bridge?.settings_save_key) {
-          await bridge.settings_save_key("tip_images_selected", JSON.stringify([]));
-        }
-      } catch {}
-      toast("Cleared");
-    };
-  }
-
-  updateTipCount();
+  $("tip_save").onclick = () => {
+    if (TIP_SELECTED.size === 1) {
+      return saveTipSelection([...TIP_SELECTED], "Tip image saved.");
+    }
+  };
+  $("tip_clear").onclick = () => saveTipSelection([], "Tip image selection cleared.");
+  $("tip_refresh").onclick = loadTipImagesFromBackend;
+  $("tip_delete").onclick = async () => {
+    try {
+      const result = JSON.parse(await bridge.delete_good_images(JSON.stringify([...TIP_SELECTED])));
+      const refreshed = await loadTipImagesFromBackend();
+      if (result.message) throw new Error(result.message);
+      if (refreshed) toast(`Deleted ${result.deleted.length} image(s).`);
+    } catch (err) {
+      console.error(err);
+      toast("Could not delete the selected tip images.");
+    }
+  };
 }
 
-// ---------------- Backend load ----------------
+async function saveTipSelection(names, message) {
+  try {
+    const result = JSON.parse(await bridge.save_tip_image_selection(JSON.stringify(names)));
+    if (result.message) throw new Error(result.message);
+    TIP_SELECTED = new Set(result.selected);
+    renderTipImages();
+    toast(message);
+  } catch (err) {
+    console.error(err);
+    toast(err.message || "Could not save the tip image selection.");
+  }
+}
+
 async function loadTipImagesFromBackend() {
   try {
-    // 1) get images from folder
-    const rawList = await bridge.get_tip_images();
-    TIP_IMAGES = JSON.parse(rawList || "[]");
-
-    // 2) get selected images from settings
-    const rawAll = await bridge.settings_get_all();
-    const data = JSON.parse(rawAll || "{}");
-    const v = data.values || {};
-
-    // IMPORTANT: must be array
-    const selected = Array.isArray(v.tip_images_selected)
-      ? v.tip_images_selected
-      : [];
-
-    TIP_SELECTED = new Set(selected);
-
-    // 3) now render
+    const result = JSON.parse(await bridge.get_tip_images());
+    if (result.message) throw new Error(result.message);
+    TIP_IMAGES = result.items;
+    TIP_SELECTED = new Set(result.selected);
     renderTipImages();
-
-  } catch (e) {
-    console.error("Tip load error:", e);
+    return true;
+  } catch (err) {
+    console.error(err);
+    toast("Could not load tip images.");
+    return false;
   }
-  updateTipCount()
 }
-
 
 let _timePopupEl = null;
 
@@ -708,10 +627,9 @@ function attachClickableTimePicker(inputId, stepMinutes = 5) {
   const el = document.getElementById(inputId);
   if (!el) return;
 
-  // Make it feel like picker (avoid typing)
-  el.setAttribute("readonly", "readonly");
-  el.addEventListener("keydown", (e) => e.preventDefault());
-
-  el.addEventListener("click", () => openTimePopupForInput(el, stepMinutes));
-  el.addEventListener("focus", () => openTimePopupForInput(el, stepMinutes));
+  el.addEventListener("click", (event) => {
+    event.preventDefault();
+    openTimePopupForInput(el, stepMinutes);
+  });
+  el.addEventListener("keydown", closeTimePopup);
 }

@@ -2,9 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Texa • Settings</title>
+<title>Texa | Settings</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <link href="../assets/css/index.css" rel="stylesheet">
 <link href="../assets/css/setting.css" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/clock.css" />
@@ -60,209 +59,159 @@
       </div>
       <div class="sidebar-section system-section">
         <span class="sidebar-kicker">System</span>
-        <button class="sidebar-btn active" onclick="openSettingPage()"><span class="nav-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"></path><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="M4.9 4.9 7 7"></path><path d="m17 17 2.1 2.1"></path><path d="M2 12h3"></path><path d="M19 12h3"></path><path d="M4.9 19.1 7 17"></path><path d="m17 7 2.1-2.1"></path></svg></span><span class="nav-title">Settings</span></button>
+        <button class="sidebar-btn active" aria-current="page" onclick="openSettingPage()"><span class="nav-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"></path><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="M4.9 4.9 7 7"></path><path d="m17 17 2.1 2.1"></path><path d="M2 12h3"></path><path d="M19 12h3"></path><path d="M4.9 19.1 7 17"></path><path d="m17 7 2.1-2.1"></path></svg></span><span class="nav-title">Settings</span></button>
       </div>
     </aside>
 
     <main class="main-area">
-<div class="container">
-  
-  <!-- Header -->
-  <div class="header">
-    <div class="left">
-      <div>
-        <div class="page-kicker">System</div>
-        <div class="title">Settings</div>
-      </div>
-    </div>
-    <div class="tabs">
-      <button class="tab active" data-sub="quick">Quick Setup</button>
-      <button class="tab" data-sub="entry">Tip Images</button>
-      <button class="tab" data-sub="shift">Shift</button>
-      
-    </div>
-  </div>
+      <div class="settings">
+        <header class="settings-header">
+          <h1>Settings</h1>
+          <p>Configure cone inspection, manage tip images, and set up shifts.</p>
+        </header>
 
-  <!-- QUICK SETUP -->
-  <section id="sub-quick">
-    <div class="card">
-      <div class="head"><i class="fa-solid fa-sliders"></i><h3>Welcome • Quick Setup</h3></div>
-      <div class="body">
+        <nav class="settings-tabs" aria-label="Settings sections">
+          <button class="tab active" data-sub="quick" aria-controls="sub-quick" aria-pressed="true">Quick Setup</button>
+          <button class="tab" data-sub="entry" aria-controls="sub-entry" aria-pressed="false">Tip Images</button>
+          <button class="tab" data-sub="shift" aria-controls="sub-shift" aria-pressed="false">Shifts</button>
+        </nav>
 
-        <!-- Two-column fields -->
-        <div class="qfields">
-
-          <div>
-            <div class="label">Cone Color:</div>
-            <div class="qrow">
-              <select class="select" id="cone_color">
-                <option value="white">White</option>
-                <option value="orange">Orange</option>
-                <!-- <option value="yellow">Yellow</option>
-                <option value="green">Green</option> -->
-              </select>
-              <button class="btn-mini ok" id="s_color" title="Save">✔</button>
-              <button class="btn-mini no" id="c_color" title="Clear">✖</button>
+        <section id="sub-quick" aria-label="Quick Setup">
+          <p class="settings-hint">Choose a value and select Save. To change a locked value, select Edit.</p>
+          <div class="quick-grid">
+            <div class="settings-card">
+              <header class="card-heading">
+                <h2>Camera and job</h2>
+                <p>Camera changes apply the next time the camera opens. Basler and e-con require camera drivers that are missing from this build.</p>
+              </header>
+              <div class="setting-row">
+                <div class="setting-label"><label for="camera_name">Camera name</label><span class="field-state" id="camera_name_state">Editable</span></div>
+                <select id="camera_name" required aria-describedby="camera_name_state">
+                  <option value="">Select a camera</option>
+                  <option value="lucid">Lucid</option>
+                  <option value="hikrobot">Hikrobot</option>
+                  <option value="webcam">Webcam</option>
+                  <option value="basler">Basler</option>
+                  <option value="econ">e-con</option>
+                </select>
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_camera_name" aria-label="Save camera name">Save</button>
+                  <button class="btn ghost" id="c_camera_name" hidden aria-label="Edit camera name">Edit</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label"><label for="jobid">Job ID</label><span class="field-state" id="jobid_state">Editable</span></div>
+                <select id="jobid" required aria-describedby="jobid_state">
+                  <option value="">Select a Job ID</option>
+                </select>
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_jobid" aria-label="Save job ID">Save</button>
+                  <button class="btn ghost" id="c_jobid" hidden aria-label="Edit job ID">Edit</button>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <header class="card-heading"><h2>Cone configuration</h2></header>
+              <div class="setting-row">
+                <div class="setting-label"><label for="cone_color">Cone color</label><span class="field-state" id="cone_color_state">Editable</span></div>
+                <select id="cone_color" aria-describedby="cone_color_state"><option value="white">White</option><option value="orange">Orange</option></select>
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_color" aria-label="Save cone color">Save</button>
+                  <button class="btn ghost" id="c_color" hidden aria-label="Edit cone color">Edit</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label"><label for="cone_count">Cone count</label><span class="field-state" id="cone_count_state">Editable</span></div>
+                <select id="cone_count" aria-describedby="cone_count_state"><option value="24s">24s</option><option value="27s">27s</option><option value="40_2s">40/2s</option></select>
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_count" aria-label="Save cone count">Save</button>
+                  <button class="btn ghost" id="c_count" hidden aria-label="Edit cone count">Edit</button>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <header class="card-heading"><h2>Inspection confidence</h2></header>
+              <div class="setting-row">
+                <div class="setting-label"><label for="top_threshold">Top threshold</label><span class="field-state" id="top_threshold_state">Editable</span></div>
+                <input id="top_threshold" type="number" min="1" max="100" step="1" required aria-describedby="top_threshold_state">
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_top_threshold" aria-label="Save top threshold">Save</button>
+                  <button class="btn ghost" id="c_top_threshold" hidden aria-label="Edit top threshold">Edit</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label"><label for="tip_threshold">Tip threshold</label><span class="field-state" id="tip_threshold_state">Editable</span></div>
+                <input id="tip_threshold" type="number" min="1" max="100" step="1" required aria-describedby="tip_threshold_state">
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_tip_threshold" aria-label="Save tip threshold">Save</button>
+                  <button class="btn ghost" id="c_tip_threshold" hidden aria-label="Edit tip threshold">Edit</button>
+                </div>
+              </div>
             </div>
           </div>
-          <!-- <br> -->
+        </section>
 
-          <div>
-            <div class="label">Cone Count:</div>
-            <div class="qrow">
-              <select class="select" id="cone_count">
-                <!-- <option value="16s">16s</option>
-                <option value="20s">20s</option> -->
-                <option value="24s">24s</option>
-                <option value="27s">27s</option>
-                <option value="40_2s">40/2s</option>
-                <!-- <option value="47s">47s</option> -->
-              </select>
-              <button class="btn-mini ok" id="s_count" title="Save">✔</button>
-              <button class="btn-mini no" id="c_count" title="Clear">✖</button>
+        <section class="settings-card" id="sub-entry" aria-labelledby="tip-heading" style="display:none">
+          <header class="card-heading">
+            <h2 id="tip-heading">Tip images</h2>
+            <p>Select one image to save. You can select multiple images to delete.</p>
+          </header>
+          <div class="card-content">
+            <div class="settings-toolbar">
+              <button class="btn primary" id="tip_save" disabled>Save image</button>
+              <button class="btn ghost" id="tip_clear">Clear selection</button>
+              <button class="btn ghost" id="tip_refresh">Refresh</button>
+              <button class="btn danger" id="tip_delete" disabled>Delete selected</button>
+              <span class="selection-status" role="status"><span id="tip_count">0</span> selected</span>
+            </div>
+            <div id="defectImageContainer"></div>
+          </div>
+        </section>
+
+        <section id="sub-shift" aria-label="Shifts" style="display:none">
+          <div class="settings-card">
+            <header class="card-heading"><h2>Add a shift</h2></header>
+            <div class="card-content">
+              <div class="shift-fields">
+                <div><label for="shift_name">Shift name</label><input type="text" id="shift_name" placeholder="e.g. Morning"></div>
+                <div><label for="shift_start">Start time</label><input type="time" id="shift_start"></div>
+                <div><label for="shift_end">End time</label><input type="time" id="shift_end"></div>
+              </div>
+              <div class="settings-toolbar">
+                <button class="btn primary" id="shift_add">Add shift</button>
+                <button class="btn ghost" id="btnShiftMailReceivers">Shift report recipients</button>
+              </div>
             </div>
           </div>
-          <!-- <br> -->
-
-          <div>
-            <div class="label">Tip Confidence:</div>
-            <div class="qrow">
-              <select class="select" id="tip_confidence"></select>
-              <button class="btn-mini ok" id="s_tip_confidence" title="Save">✔</button>
-              <button class="btn-mini no" id="c_tip_confidence" title="Clear">✖</button>
+          <div class="settings-card">
+            <header class="card-heading">
+              <h2>Scheduled shifts</h2>
+              <p>Select a shift from the list to remove it.</p>
+            </header>
+            <div class="card-content">
+              <div class="settings-toolbar">
+                <button class="btn danger" id="shift_remove" disabled>Remove selected shift</button>
+                <span class="selection-status" role="status">Selected: <span id="shift_selected">None</span></span>
+              </div>
+              <div class="shift-table-wrap">
+                <table class="shift-table" aria-label="Scheduled shifts">
+                  <thead>
+                    <tr><th scope="col">ID</th><th scope="col">Shift</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Status</th></tr>
+                  </thead>
+                  <tbody id="shift_tbody">
+                    <tr><td colspan="5">No shifts added</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
-
-          <div>
-            <div class="label">Top Confidence:</div>
-            <div class="qrow">
-              <select class="select" id="top_confidence"></select>
-              <button class="btn-mini ok" id="s_top_confidence" title="Save">✔</button>
-              <button class="btn-mini no" id="c_top_confidence" title="Clear">✖</button>
-            </div>
-          </div>
-
-          <div>
-            <div class="label">Bottom Confidence:</div>
-            <div class="qrow">
-              <select class="select" id="bottom_confidence"></select>
-              <button class="btn-mini ok" id="s_bottom_confidence" title="Save">✔</button>
-              <button class="btn-mini no" id="c_bottom_confidence" title="Clear">✖</button>
-            </div>
-          </div>
-        </div>
+        </section>
       </div>
-    </div>
-  </section>
-
-
- <section id="sub-entry" style="display:none">
-  <div class="card">
-    <div class="head"><i class="fa-regular fa-square-plus"></i><h3>Tip Images</h3></div>
-    <div class="body">
-
-      <div class="tipsel">
-        <button class="btn primary" id="tip_save">Save Selected</button>
-        <button class="btn danger" id="tip_delete">Delete Selected</button>
-        <button class="btn ghost" id="tip_clear">Clear All</button>
-        <button class="btn ghost" id="tip_refresh">🔄 Refresh</button>
-        <div style="margin-left:auto; font-size:13px; opacity:0.8;">
-          Selected: <span id="tip_count">0</span>
-        </div>
-      </div>
-
-      <div class="container-fluid">
-        <div class="row" id="defectImageContainer"></div>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-
-<section id="sub-shift" style="display:none">
-  <div class="card">
-    <div class="head">
-      <i class="fa-solid fa-clock"></i>
-      <h3>Shift Settings</h3>
-    </div>
-
-    <div class="body">
-
-      <!-- Two-column inputs -->
-      <div class="grid">
-        <div class="full">
-          <div class="label">Shift Name</div>
-          <input type="text" class="input" id="shift_name" placeholder="Morning / Evening / Night">
-        </div>
-
-        <div>
-          <div class="label">Start Time</div>
-          <input type="time" class="input" id="shift_start">
-        </div>
-
-        <div>
-          <div class="label">End Time</div>
-          <input type="time" class="input" id="shift_end">
-        </div>
-      </div>
-
-      <!-- Buttons -->
-      <div style="display:flex; margin-top:12px; align-items:center;" class="tab_ls">
-        <button class="btn primary" id="shift_add">
-          <i class="fa-solid fa-plus"></i> Add
-        </button>
-
-        <button class="btn danger" id="shift_remove" disabled>
-          <i class="fa-solid fa-trash"></i> Remove
-        </button>
-
-
-        <button class="btn ghost" id="btnShiftMailReceivers">
-            📧 Shift Report Receivers
-        </button>
-
-
-        <div style="margin-left:auto; font-size:13px; opacity:0.85;">
-          Selected: <span id="shift_selected">None</span>
-        </div>
-      </div>
-
-      <!-- List -->
-      <div style="margin-top:14px;">
-        <div class="label" style="margin-bottom:6px;">Shift List</div>
-
-        <div style="overflow:auto; border:1px solid rgba(255,255,255,0.08); border-radius:12px;">
-          <table style="width:100%; border-collapse:collapse; font-size:14px;">
-            <thead>
-              <tr style="background:rgba(255,255,255,0.06); text-align:left;">
-                <th style="padding:10px;">ID</th>
-                <th style="padding:10px;">Shift</th>
-                <th style="padding:10px;">Start</th>
-                <th style="padding:10px;">End</th>
-                <th style="padding:10px;">Status</th>
-              </tr>
-            </thead>
-            <tbody id="shift_tbody">
-              <tr><td colspan="5" style="padding:12px; opacity:0.8;">No shifts added</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-</div>
     </main>
   </div>
 </div>
 
-<!-- Toast -->
-<div class="toast" id="toast"></div>
-
+<div class="toast" id="toast" role="status"></div>
 <script src="../assets/js/setting.js"></script>
-
 </body>
 </html>

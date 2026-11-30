@@ -158,6 +158,7 @@ def prediction_process(prediction_path, threshold, bgr_img, position=None, count
 
 if __name__ == "__main__":
     from classes.split_thread import split_thread_tip
+    from classes.top_threshold import read_top_threshold
 
     img = cv2.imread("tip_image_20260106_120856_602.bmp")
     if img is None:
@@ -165,4 +166,4 @@ if __name__ == "__main__":
 
     cone, tip = split_thread_tip(img)
     prediction_path = Path("ConeI_Data/models/b7_knn_artifact.joblib")
-    print(prediction_process(prediction_path, 80, cone))
+    print(prediction_process(prediction_path, read_top_threshold(), cone))
