@@ -49,36 +49,6 @@
     else openControllerPage();
   }
 
-  function formatStorageSize(bytes) {
-    const gb = Number(bytes || 0) / (1024 * 1024 * 1024);
-    return gb >= 10 ? Math.round(gb) + " GB" : gb.toFixed(1) + " GB";
-  }
-
-  async function refreshStorage() {
-    if (!bridge || !bridge.getStorageStatus) return;
-
-    try {
-      const raw = await bridge.getStorageStatus();
-      const data = JSON.parse(raw || "{}");
-      const usedPct = Math.max(0, Math.min(100, Number(data.used_percent || 0)));
-      const pctEl = document.getElementById("storagePct");
-      const fillEl = document.getElementById("storageBarFill");
-      const box = document.getElementById("storageIndicator");
-
-      if (pctEl) pctEl.textContent = Math.round(usedPct) + "%";
-      if (fillEl) fillEl.style.width = usedPct + "%";
-      if (box) {
-        box.title =
-          "Laptop storage: " +
-          formatStorageSize(data.free) +
-          " free of " +
-          formatStorageSize(data.total);
-      }
-    } catch (e) {
-      console.error("Storage status failed:", e);
-    }
-  }
-
   function setCameraUIConnected(connected, msg="") {
       const camTop = document.getElementById('cameraTop');
       const spinner = document.getElementById('camSpinner');
@@ -505,7 +475,7 @@ document.addEventListener('DOMContentLoaded', function () {
     try { refreshCamera(); } catch (e) { console.warn(e); }
     try { attachBridgeListeners(); } catch (e) { console.warn("attachBridgeListeners failed", e); }
     try { loadTrainingMode(); } catch (e) { console.warn(e); }
-    try { refreshStorage(); setInterval(refreshStorage, 30000); } catch (e) { console.warn(e); }
+    startStorageIndicator(bridgeObj);
   });
 });
 

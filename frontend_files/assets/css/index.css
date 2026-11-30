@@ -1,3 +1,5 @@
+@import url("storage.css");
+
 :root {
   --brand: #7b0d18;
   --brand-dark: #560912;
@@ -138,41 +140,6 @@ button {
 
 .topbar-right>*+* {
   margin-left: 14px;
-}
-
-.storage-indicator {
-  min-width: 165px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  padding: 8px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--r);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.storage-title,
-.storage-pct {
-  color: var(--muted);
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.storage-bar-wrap {
-  grid-column: 1 / -1;
-  height: 7px;
-  margin-top: 5px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.storage-bar-fill {
-  width: 0;
-  height: 100%;
-  background: var(--ok);
 }
 
 .machine_no_design {
@@ -398,7 +365,7 @@ button {
 
 .center-panel {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) 118px;
+  grid-template-rows: minmax(0, 1fr) 118px auto;
 }
 
 .big-box,
@@ -444,8 +411,15 @@ button {
   background: #111827;
 }
 
-img[src=""] {
+img[src=""],
+.center-image:not([src]) {
   display: none;
+}
+
+#predictionStatus {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
 }
 
 .control-buttons {
@@ -660,7 +634,7 @@ img[src=""] {
   }
 
   .center-panel {
-    grid-template-rows: 360px auto;
+    grid-template-rows: 360px auto auto;
   }
 
   .control-buttons {

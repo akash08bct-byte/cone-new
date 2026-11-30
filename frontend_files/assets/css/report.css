@@ -26,6 +26,11 @@ button, input, select { font: inherit; }
     padding: 15px clamp(12px, 2.7vw, 32px);
 }
 
+.masthead .storage-indicator {
+    margin-inline-start: auto;
+    min-width: 108px;
+}
+
 .masthead img {
     display: block;
     margin-right: 15px;

@@ -11,18 +11,17 @@ let activeJob = "";
 let countTimer = null;
 let countRevision = 0;
 let selectedImage = "";
-let galleryItems = [];
 let captureSlideIndex = 0;
 let whiteReviewIndex = 0;
 let captureReviewLight = "white";
 let captureReviewImages = [];
 let captureDrag = null;
 let captureSelectedImage = "";
-let captureFolders = {};
 let captureModalRevision = 0;
 let captureModalJob = "";
 let captureDeleteRevision = null;
-let retrainReviewItems = null;
+let captureReviewItems = null;
+let captureReviewRetrain = false;
 let galleryRevision = 0;
 let modelTrainingRequest = false;
 let modelTrainingJob = "";
@@ -245,7 +244,11 @@ function applyCaptureStatus(data) {
 
     const phases = {
         initializing: "Initializing capture...",
-        waiting: "Waiting for the next object...",
+        camera: "Waiting for a camera frame...",
+        camera_error: "Camera could not open. Check the camera connection and settings.",
+        plc_error: "Unable to read the PLC capture signals.",
+        capture_error: "Unable to save the training image.",
+        waiting: "Waiting for a White Light or UV signal...",
         white: "Capturing White Field image...",
         uv: "Capturing UV Light image...",
         paired: "Image pair captured successfully.",
@@ -294,19 +297,10 @@ function applyCaptureStatus(data) {
         ended ||
         previousStage !== captureStage
     ) {
-        const galleryReady = refreshGallery();
+        refreshGallery();
 
         if (ended && captureStage === "completed") {
-            const revision = captureRevision;
-
-            galleryReady.then(() => {
-                if (
-                    revision === captureRevision &&
-                    currentJob() === String(data.job_id || "")
-                ) {
-                    openCaptureModal();
-                }
-            });
+            openCaptureModal();
         }
     }
 }
@@ -490,7 +484,6 @@ async function refreshGallery(jobId = currentJob()) {
   const items = jobId ? await fetchTrainingImageItems(jobId) : [];
   if (revision !== galleryRevision || jobId !== currentJob()) return;
   const previousSelection = selectedImage;
-  galleryItems = items;
   selectedImage = "";
   $("btnDeleteImage").disabled = true;
   if (!items.length) {
@@ -635,12 +628,7 @@ function closeCaptureModal() {
 }
 
 function renderCaptureSlide(jobId = captureModalJob) {
-  const items = (retrainReviewItems ?? galleryItems).map((item) => {
-    const folder = item.filename.slice(0, item.filename.lastIndexOf("/"));
-    const light = ["white", "uv"].find((kind) => captureFolders[kind] && captureFolders[kind] === folder);
-    return light ? { ...item, light } : item;
-  });
-  captureReviewImages = items.filter((item) => item.light === captureReviewLight)
+  captureReviewImages = (captureReviewItems ?? []).filter((item) => item.light === captureReviewLight)
     .sort((a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true }));
   selectCaptureImage(captureSlideIndex, jobId);
 }
@@ -653,10 +641,9 @@ function selectCaptureImage(index, jobId = captureModalJob) {
   const item = captureReviewImages[nextIndex];
   captureSelectedImage = item?.filename || "";
   const isUV = captureReviewLight === "uv";
-  const retrain = retrainReviewItems !== null;
+  const retrain = captureReviewRetrain;
   const label = isUV ? "UV Light" : "White Light";
-  const folder = captureFolders[captureReviewLight]
-    || item?.filename.split("/").slice(0, -1).join("/") || "";
+  const folder = item?.filename.split("/").slice(0, -1).join("/") || "";
   stopCaptureDrag();
   const row = $("captureReviewTemplate").content.firstElementChild.cloneNode(true);
   const panel = row.querySelector(".capture-panel");
@@ -673,7 +660,7 @@ function selectCaptureImage(index, jobId = captureModalJob) {
     viewport.appendChild(img);
   } else {
     const placeholder = document.createElement("p");
-    placeholder.textContent = "No " + label + " image.";
+    placeholder.textContent = captureReviewItems === null ? "Loading images…" : "No " + label + " image.";
     viewport.appendChild(placeholder);
   }
   viewport.addEventListener("wheel", zoomCaptureWithWheel, { passive: false });
@@ -775,34 +762,21 @@ async function openCaptureModal(jobId = currentJob(), retrain = false) {
   const revision = ++captureModalRevision;
   const modal = $("captureModal");
   captureModalJob = jobId;
-  retrainReviewItems = retrain ? [] : null;
+  captureReviewRetrain = retrain;
+  captureReviewItems = jobId ? null : [];
   captureReviewLight = "white";
   captureSlideIndex = 0;
   whiteReviewIndex = 0;
   captureSelectedImage = "";
-  captureFolders = {};
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
   renderCaptureSlide(jobId);
   if (!jobId) return;
 
-  if (retrain) {
-    const items = await fetchTrainingImageItems(jobId);
-    if (revision !== captureModalRevision) return;
-    retrainReviewItems = items;
-    renderCaptureSlide(jobId);
-    return;
-  }
-
-  try {
-    const data = JSON.parse(await callBridge("getTrainingJobFolders", jobId) || "{}");
-    if (data.ok && revision === captureModalRevision && jobId === currentJob()) {
-      captureFolders = { white: data.white_name, uv: data.uv_name };
-      renderCaptureSlide(jobId);
-    }
-  } catch (error) {
-    console.error("Collected image folder lookup failed:", error);
-  }
+  const items = await fetchTrainingImageItems(jobId);
+  if (revision !== captureModalRevision) return;
+  captureReviewItems = items;
+  renderCaptureSlide(jobId);
 }
 
 function showCaptureReview(light) {
@@ -824,11 +798,8 @@ async function deleteCurrentCaptureImage() {
   const deleted = await deleteSavedImage(job, filename);
   if (captureDeleteRevision === revision) captureDeleteRevision = null;
   if (revision === captureModalRevision) {
-    if (deleted && retrainReviewItems !== null) {
-      retrainReviewItems = retrainReviewItems.filter(item => item.filename !== filename);
-    }
-    if (deleted && job === currentJob()) {
-      galleryItems = galleryItems.filter(item => item.filename !== filename);
+    if (deleted && captureReviewItems !== null) {
+      captureReviewItems = captureReviewItems.filter(item => item.filename !== filename);
     }
     renderCaptureSlide();
   }
@@ -869,7 +840,7 @@ async function trainModel(job = currentJob()) {
     return;
   }
 
-  const retrain = retrainReviewItems !== null;
+  const retrain = captureReviewRetrain;
   closeCaptureModal();
   modelTrainingJob = job;
   modelTrainingRequest = true;
@@ -918,7 +889,7 @@ function updateModelTraining({ job_id, stage, message, completed = 0, total }) {
 function closeModelTrainingModal() {
   if (modelTrainingRequest) return;
   const modal = $("modelTrainingModal");
-  $(retrainReviewItems !== null ? "btnViewRetrainImages" : "btnStartTraining").focus();
+  $(captureReviewRetrain ? "btnViewRetrainImages" : "btnStartTraining").focus();
   modal.classList.remove("open");
   modal.setAttribute("aria-hidden", "true");
 }

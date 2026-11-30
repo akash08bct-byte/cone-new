@@ -1,0 +1,33 @@
+.storage-indicator {
+  min-width: 165px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--r, 8px);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.storage-title,
+.storage-pct {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.storage-bar-wrap {
+  grid-column: 1 / -1;
+  height: 7px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.storage-bar-fill {
+  width: 0;
+  height: 100%;
+  background: var(--ok, #16833a);
+}

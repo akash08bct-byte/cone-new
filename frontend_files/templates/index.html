@@ -127,7 +127,7 @@
           <div class="panel-row">
             <section class="center-panel" aria-label="Main image and controls">
               <div class="big-box">
-                <img id="cameraFeed" src="" alt="Main View" class="center-image" />
+                <img id="cameraFeed" alt="Main View" class="center-image" />
               </div>
 
               <div class="control-buttons">
@@ -135,6 +135,7 @@
                 <button class="circle-btn stop" id="btnStop">Stop</button>
                 <button class="circle-btn reset" id="btnReset">Reset</button>
               </div>
+              <p id="predictionStatus" role="status">Ready to start inspection.</p>
             </section>
 
             <aside class="right-panel" aria-label="Side image views">
@@ -157,7 +158,6 @@
     <script src="../assets/js/storage.js"></script>
     <script>
       let bridge = null;
-      let lastUpdate = 0;
       let channelTries = 0;
 
       function showMessage(msg) {
@@ -194,6 +194,7 @@
           }
 
           startStorageIndicator(bridge);
+          bridge.prediction_status.connect(setPredictionStatus);
 
           
           bridge.frame_signal.connect(function (base64Data) {
@@ -275,19 +276,19 @@
           }
 
           if (!result || !result.ok) {
-              showMessage(result?.message || "Unable to start.");
+              setPredictionStatus(result?.message || "Unable to start.");
 
               setRunButtonState(false);
               return;
           }
 
           setRunButtonState(true);
-
-          if (result.stage === "capturing") {
-              showMessage("Prediction started.");
-          }
+          setPredictionStatus(result.message);
       }
 
+      function setPredictionStatus(message) {
+        document.getElementById("predictionStatus").textContent = message;
+      }
 
       function setRunButtonState(isRunning) {
         const btnStart = document.getElementById("btnStart");
@@ -337,7 +338,7 @@
 
                     if (result.ok) {
                         setRunButtonState(false);
-                        showMessage("Prediction stopped.");
+                        setPredictionStatus("Prediction stopped.");
                     } else {
                         showMessage(result.message || "Stop failed.");
                     }

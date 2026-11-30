@@ -48,8 +48,7 @@ new QWebChannel(qt.webChannelTransport, function(channel) {
 
   /* ---------- INIT ---------- */
   bridge.loadColors?.();
-  refreshStorage();
-  setInterval(refreshStorage, 30000);
+  startStorageIndicator(bridge);
 
   window.requestAnimationFrame(() => {
     try { boot(); }
@@ -95,37 +94,6 @@ function openTrainingPage() {
   if (bridge && bridge.showTraining) bridge.showTraining();
   else openControllerPage();
 }
-
-function formatStorageSize(bytes) {
-  const gb = Number(bytes || 0) / (1024 * 1024 * 1024);
-  return gb >= 10 ? Math.round(gb) + " GB" : gb.toFixed(1) + " GB";
-}
-
-async function refreshStorage() {
-  if (!bridge || !bridge.getStorageStatus) return;
-
-  try {
-    const raw = await bridge.getStorageStatus();
-    const data = JSON.parse(raw || "{}");
-    const usedPct = Math.max(0, Math.min(100, Number(data.used_percent || 0)));
-    const pctEl = $("storagePct");
-    const fillEl = $("storageBarFill");
-    const box = $("storageIndicator");
-
-    if (pctEl) pctEl.textContent = Math.round(usedPct) + "%";
-    if (fillEl) fillEl.style.width = usedPct + "%";
-    if (box) {
-      box.title =
-        "Laptop storage: " +
-        formatStorageSize(data.free) +
-        " free of " +
-        formatStorageSize(data.total);
-    }
-  } catch (e) {
-    console.error("Storage status failed:", e);
-  }
-}
-
 
 let selectedShiftId = null;
 

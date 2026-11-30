@@ -304,7 +304,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // connect bridge and load
-    initWebChannel(async () => {
+    initWebChannel(async (bridgeObj) => {
+        startStorageIndicator(bridgeObj);
         try {
             await loadFilterOptions();
         } catch (e) {
