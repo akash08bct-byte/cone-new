@@ -1,4 +1,4 @@
-import json
+import json,math
 import shutil
 import sqlite3
 import sys
@@ -19,7 +19,7 @@ from classes.top_threshold import (
     read_setup_setting, read_tip_threshold, read_top_threshold,
     write_setup_setting, write_tip_threshold, write_top_threshold,
 )
-from classes.Plc_connection import uv_light_result, white_light_result, ensure_connected, white_light_signal, uv_light_signal
+from classes.plc import uv_light_result, white_light_result, ensure_connected, white_light_signal, uv_light_signal
 # Project Imports
 from paths import (
     APP_DIR, TRAINING_PAGE, CONTROLLER_PAGE, INDEX_PAGE, SETTINGS_PAGE, SETTINGS_JSON,
@@ -271,24 +271,74 @@ class CameraGrabWorker(QObject):
     def _set_trigger_exposure(self, trigger_type):
 
         if trigger_type not in ("white", "uv"):
-            return True
+            return False
 
         try:
-            exposure = read_setup_setting(f"{trigger_type}_exposure")
 
-            if hasattr(self._cam, "change_exposure"):
-                return self._cam.change_exposure(float(exposure), save=False)
+            setting_key = f"{trigger_type}_exposure"
 
-            # For other camera types, implement their own exposure method.
-            error_log(
-                "Exposure",
-                f"Camera does not support dynamic exposure for {trigger_type}"
+            exposure = read_setup_setting(setting_key)
+
+            if exposure is None or str(exposure).strip() == "":
+                raise ValueError(f"{setting_key} is not configured.")
+
+            exposure = float(exposure)
+
+            if not math.isfinite(exposure) or exposure <= 0:
+                raise ValueError(f"Invalid exposure: {exposure}")
+
+            if self._cam is None:
+                raise RuntimeError("Camera is not initialized.")
+
+            change_method = getattr(
+                self._cam,
+                "change_exposure",
+                None
             )
-            return False
+
+            if not callable(change_method):
+                raise RuntimeError(
+                    f"{type(self._cam).__name__} does not support exposure changes."
+                )
+
+            # Both LucidCamera and Webcam should implement:
+            # change_exposure(exposure, save=False)
+            success = change_method(exposure, save=False)
+
+            if not success:
+                raise RuntimeError(
+                    f"Unable to apply {trigger_type} exposure: {exposure}"
+                )
+
+            get_method = getattr(self._cam, "get_exposure", None)
+
+            if callable(get_method):
+
+                actual = get_method()
+
+                print(
+                    f"[{type(self._cam).__name__}] "
+                    f"{trigger_type.upper()} requested={exposure}, "
+                    f"actual={actual}"
+                )
+
+            print(f"{trigger_type.upper()} exposure applied successfully.")
+
+            return True
 
         except Exception as e:
-            error_log("Set Trigger Exposure", e)
+
+            error_log(
+                f"Set {trigger_type} Exposure",
+                e
+            )
+
+            self.status.emit(
+                f"{trigger_type.upper()} exposure failed: {e}"
+            )
+
             return False
+
 
     @pyqtSlot()
     def stop(self):
@@ -1087,7 +1137,7 @@ class Bridge(QObject):
         Do not use old self.cam here.
         """
         try:
-            saved_exposure = read_setup_setting("exposure")
+            saved_exposure = read_setup_setting("white_exposure")
         except (ValueError, OSError) as exc:
             error_log("Read camera exposure", exc)
             return None
@@ -1211,7 +1261,7 @@ class Bridge(QObject):
     def get_setup_setting(self, key):
         try:
             data = {"value": read_setup_setting(key)}
-            if key == "exposure" or key in LIGHT_EXPOSURE_KEYS:
+            if key == "white_exposure" or key in LIGHT_EXPOSURE_KEYS:
                 data["limits"] = read_exposure_limits()
             return j(data)
         except (ValueError, OSError) as exc:

@@ -60,10 +60,10 @@ def read_setup_setting(key):
         return str(settings.get(key, "lucid")).strip().lower()
     if key == "jobid":
         return str(settings.get(key) or "")
-    if key == "exposure":
+    if key == "white_exposure":
         return _parse_exposure(settings[key]) if key in settings else ""
-    if key in LIGHT_EXPOSURE_KEYS:
-        return _parse_exposure(settings.get(key, settings.get("exposure", 50000)))
+    if key == "uv_exposure":
+            return _parse_exposure(settings[key]) if key in settings else ""
     if key in EXPOSURE_LIMITS:
         return settings.get(key, EXPOSURE_LIMITS[key])
     raise ValueError("Unknown setup setting.")
@@ -96,13 +96,7 @@ def write_setup_setting(key, value):
     elif key == "jobid":
         if not value:
             raise ValueError("Enter a job ID.")
-    elif key == "exposure" or key in LIGHT_EXPOSURE_KEYS:
-        value = _parse_exposure(value)
-        limits = read_exposure_limits()
-        if not limits["min"] <= value <= limits["max"]:
-            raise ValueError(
-                f'Enter an exposure time from {limits["min"]:g} to {limits["max"]:g} microseconds.'
-            )
+    
     elif key in EXPOSURE_LIMITS:
         value = _parse_exposure(value)
         limits = read_exposure_limits()

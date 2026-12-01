@@ -8,6 +8,6 @@
     "min_exposure": 1.0,
     "top_threshold": 80,
     "tip_threshold": 2,
-    "white_exposure": 25000,
-    "uv_exposure": 80000
+    "white_exposure": 500.0,
+    "uv_exposure": 80000.0
 }

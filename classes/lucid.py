@@ -41,7 +41,7 @@ class LucidCamera:
             return False
         try:
             settings = self.load_settings_json(SETTINGS_JSON)
-            save_exposure = settings.get("exposure", 50000.00)
+            save_exposure = settings.get("", 50000.00)
             self.devices = system.create_device()
             if not self.devices:
                 print("❌ No Lucid camera found.")
