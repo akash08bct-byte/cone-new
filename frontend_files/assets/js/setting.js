@@ -3,8 +3,6 @@ let bridge = null;
 new QWebChannel(qt.webChannelTransport, function(channel) {
   bridge = channel.objects.bridge;
 
-  const colorSelect = document.getElementById("cone_color");
-  const countSelect = document.getElementById("cone_count");
   const dashboardBtn = document.getElementById("btnDashboard");
 
   if (dashboardBtn) {
@@ -13,41 +11,6 @@ new QWebChannel(qt.webChannelTransport, function(channel) {
     });
   }
 
-  bridge.colorList?.connect(colors => {
-    colorSelect.innerHTML = "";
-    colors.forEach(c => {
-      const opt = document.createElement("option");
-      opt.value = c;
-      opt.textContent = c;
-      colorSelect.appendChild(opt);
-    });
-
-    if (colors.length > 0) {
-      bridge.loadCounts?.(colors[0]);
-    }
-  });
-
-  bridge.countList?.connect(counts => {
-    countSelect.innerHTML = "";
-    counts.forEach(c => {
-      const opt = document.createElement("option");
-      opt.value = c;
-      opt.textContent = c;
-      countSelect.appendChild(opt);
-    });
-  });
-
-  /* ---------- EVENTS ---------- */
-
-
-  
-
-  colorSelect.addEventListener("change", () => {
-    bridge.loadCounts?.(colorSelect.value);
-  });
-
-  /* ---------- INIT ---------- */
-  bridge.loadColors?.();
   startStorageIndicator(bridge);
 
   window.requestAnimationFrame(() => {
@@ -222,8 +185,6 @@ const quickSettings = {
   min_exposure: "min_exposure",
   max_exposure: "max_exposure",
   jobid: "jobid",
-  cone_color: "color",
-  cone_count: "count",
   top_threshold: "top_threshold",
   tip_threshold: "tip_threshold"
 };
@@ -266,11 +227,10 @@ function bindQuickButtons() {
   }
 }
 
-async function unlockKey(key) {
+function unlockKey(key) {
   const edit = $(`c_${quickSettings[key]}`);
   edit.disabled = true;
   try {
-    if (!jsonSettings[key]) await bridge.settings_unlock(key);
     applyLock(key, false);
     $(key).focus();
   } catch (err) {
@@ -285,22 +245,16 @@ async function saveKey(key) {
   const save = $(`s_${quickSettings[key]}`);
   save.disabled = true;
   try {
-    if (jsonSettings[key]) {
-      if (!$(key).reportValidity()) return;
-      const result = JSON.parse(await jsonSettings[key].save($(key).value));
-      if (result.message) {
-        toast(result.message);
-        return;
-      }
-      $(key).value = result.value;
-      applyLock(key, true);
-      if (key === "min_exposure" || key === "max_exposure") {
-        await loadJsonSetting("exposure", false);
-      }
-    } else {
-      await bridge.settings_save_key(key, $(key).value);
-      applyLock(key, true);
-      await loadSavedGlobal(key);
+    if (!$(key).reportValidity()) return;
+    const result = JSON.parse(await jsonSettings[key].save($(key).value));
+    if (result.message) {
+      toast(result.message);
+      return;
+    }
+    $(key).value = result.value;
+    applyLock(key, true);
+    if (key === "min_exposure" || key === "max_exposure") {
+      await loadJsonSetting("exposure", false);
     }
     const action = $(`c_${quickSettings[key]}`);
     (action.hidden ? save : action).focus();
@@ -364,32 +318,6 @@ async function loadJsonSetting(key, loadValue = true) {
     toast("Could not read this setting");
   }
 }
-
-async function loadSavedGlobal(savedKey) {
-  try {
-    if (!bridge?.settings_get_all) return;
-    const raw = await bridge.settings_get_all();
-    const { values = {}, locked = {} } = JSON.parse(raw || "{}");
-
-    for (const key of savedKey ? [savedKey] : Object.keys(quickSettings)) {
-      if (jsonSettings[key]) continue;
-      if (values[key] != null) $(key).value = String(values[key]);
-      applyLock(key, toBool(locked[key]));
-    }
-  } catch (err) {
-    console.error(err);
-  }
-}
-
-const toBool = (x) => {
-  if (typeof x === "boolean") return x;
-  if (typeof x === "number") return x === 1;
-  if (typeof x === "string") {
-    const s = x.trim().toLowerCase();
-    return s === "true" || s === "1" || s === "yes";
-  }
-  return false;
-};
 
 function applyLock(key, isLocked) {
   const suffix = quickSettings[key];
@@ -480,7 +408,6 @@ async function boot() {
   bindQuickButtons();
 
   await Promise.all(Object.keys(jsonSettings).map((key) => loadJsonSetting(key)));
-  await loadSavedGlobal();
 
   bindTipButtons();
 

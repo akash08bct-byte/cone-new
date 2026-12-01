@@ -80,8 +80,37 @@
           <p class="settings-hint">Choose a value and select Save. To change a locked value, select Edit.</p>
           <div class="quick-grid">
             <div class="settings-card">
+              <header class="card-heading"><h2>Job and thresholds</h2></header>
+              <div class="setting-row">
+                <div class="setting-label"><label for="jobid">Job ID</label><span class="field-state" id="jobid_state">Editable</span></div>
+                <select id="jobid" required aria-describedby="jobid_state">
+                  <option value="">Select a Job ID</option>
+                </select>
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_jobid" aria-label="Save job ID">Save</button>
+                  <button class="btn ghost" id="c_jobid" hidden aria-label="Edit job ID">Edit</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label"><label for="top_threshold">Top threshold</label><span class="field-state" id="top_threshold_state">Editable</span></div>
+                <input id="top_threshold" type="number" min="1" max="100" step="1" required aria-describedby="top_threshold_state">
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_top_threshold" aria-label="Save top threshold">Save</button>
+                  <button class="btn ghost" id="c_top_threshold" hidden aria-label="Edit top threshold">Edit</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label"><label for="tip_threshold">Tip threshold</label><span class="field-state" id="tip_threshold_state">Editable</span></div>
+                <input id="tip_threshold" type="number" min="1" max="100" step="1" required aria-describedby="tip_threshold_state">
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_tip_threshold" aria-label="Save tip threshold">Save</button>
+                  <button class="btn ghost" id="c_tip_threshold" hidden aria-label="Edit tip threshold">Edit</button>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
               <header class="card-heading">
-                <h2>Camera and job</h2>
+                <h2>Camera settings</h2>
                 <p>Camera changes apply the next time the camera opens. Basler and e-con require camera drivers that are missing from this build.</p>
               </header>
               <div class="setting-row">
@@ -125,54 +154,6 @@
                 <div class="setting-actions">
                   <button class="btn primary" id="s_max_exposure" aria-label="Save maximum exposure">Save</button>
                   <button class="btn ghost" id="c_max_exposure" hidden aria-label="Edit maximum exposure">Edit</button>
-                </div>
-              </div>
-              <div class="setting-row">
-                <div class="setting-label"><label for="jobid">Job ID</label><span class="field-state" id="jobid_state">Editable</span></div>
-                <select id="jobid" required aria-describedby="jobid_state">
-                  <option value="">Select a Job ID</option>
-                </select>
-                <div class="setting-actions">
-                  <button class="btn primary" id="s_jobid" aria-label="Save job ID">Save</button>
-                  <button class="btn ghost" id="c_jobid" hidden aria-label="Edit job ID">Edit</button>
-                </div>
-              </div>
-            </div>
-            <div class="settings-card">
-              <header class="card-heading"><h2>Cone configuration</h2></header>
-              <div class="setting-row">
-                <div class="setting-label"><label for="cone_color">Cone color</label><span class="field-state" id="cone_color_state">Editable</span></div>
-                <select id="cone_color" aria-describedby="cone_color_state"><option value="white">White</option><option value="orange">Orange</option></select>
-                <div class="setting-actions">
-                  <button class="btn primary" id="s_color" aria-label="Save cone color">Save</button>
-                  <button class="btn ghost" id="c_color" hidden aria-label="Edit cone color">Edit</button>
-                </div>
-              </div>
-              <div class="setting-row">
-                <div class="setting-label"><label for="cone_count">Cone count</label><span class="field-state" id="cone_count_state">Editable</span></div>
-                <select id="cone_count" aria-describedby="cone_count_state"><option value="24s">24s</option><option value="27s">27s</option><option value="40_2s">40/2s</option></select>
-                <div class="setting-actions">
-                  <button class="btn primary" id="s_count" aria-label="Save cone count">Save</button>
-                  <button class="btn ghost" id="c_count" hidden aria-label="Edit cone count">Edit</button>
-                </div>
-              </div>
-            </div>
-            <div class="settings-card">
-              <header class="card-heading"><h2>Inspection confidence</h2></header>
-              <div class="setting-row">
-                <div class="setting-label"><label for="top_threshold">Top threshold</label><span class="field-state" id="top_threshold_state">Editable</span></div>
-                <input id="top_threshold" type="number" min="1" max="100" step="1" required aria-describedby="top_threshold_state">
-                <div class="setting-actions">
-                  <button class="btn primary" id="s_top_threshold" aria-label="Save top threshold">Save</button>
-                  <button class="btn ghost" id="c_top_threshold" hidden aria-label="Edit top threshold">Edit</button>
-                </div>
-              </div>
-              <div class="setting-row">
-                <div class="setting-label"><label for="tip_threshold">Tip threshold</label><span class="field-state" id="tip_threshold_state">Editable</span></div>
-                <input id="tip_threshold" type="number" min="1" max="100" step="1" required aria-describedby="tip_threshold_state">
-                <div class="setting-actions">
-                  <button class="btn primary" id="s_tip_threshold" aria-label="Save tip threshold">Save</button>
-                  <button class="btn ghost" id="c_tip_threshold" hidden aria-label="Edit tip threshold">Edit</button>
                 </div>
               </div>
             </div>
