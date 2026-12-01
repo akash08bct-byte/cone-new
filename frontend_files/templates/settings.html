@@ -130,14 +130,26 @@
               </div>
               <div class="setting-row">
                 <div class="setting-label">
-                  <label for="exposure">Exposure time (&micro;s)</label>
-                  <span class="field-state" id="exposure_state">Editable</span>
-                  <small id="exposure_limits"></small>
+                  <label for="white_exposure">White light exposure (&micro;s)</label>
+                  <span class="field-state" id="white_exposure_state">Editable</span>
+                  <small id="white_exposure_limits"></small>
                 </div>
-                <input id="exposure" type="number" min="0" max="150000" step="any" required aria-describedby="exposure_state exposure_limits">
+                <input id="white_exposure" type="number" min="0" max="150000" step="any" required aria-describedby="white_exposure_state white_exposure_limits">
                 <div class="setting-actions">
-                  <button class="btn primary" id="s_exposure" aria-label="Save exposure time">Save</button>
-                  <button class="btn ghost" id="c_exposure" hidden aria-label="Edit exposure time">Edit</button>
+                  <button class="btn primary" id="s_white_exposure" aria-label="Save white light exposure">Save</button>
+                  <button class="btn ghost" id="c_white_exposure" hidden aria-label="Edit white light exposure">Edit</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <label for="uv_exposure">UV light exposure (&micro;s)</label>
+                  <span class="field-state" id="uv_exposure_state">Editable</span>
+                  <small id="uv_exposure_limits"></small>
+                </div>
+                <input id="uv_exposure" type="number" min="0" max="150000" step="any" required aria-describedby="uv_exposure_state uv_exposure_limits">
+                <div class="setting-actions">
+                  <button class="btn primary" id="s_uv_exposure" aria-label="Save UV light exposure">Save</button>
+                  <button class="btn ghost" id="c_uv_exposure" hidden aria-label="Edit UV light exposure">Edit</button>
                 </div>
               </div>
               <div class="setting-row">

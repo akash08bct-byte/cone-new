@@ -14,6 +14,7 @@ from classes.shifts import add_shift, list_shifts, remove_shift
 from classes.PreB7 import prediction_process
 from classes.tip_images import TIP_FOLDER_NAME, list_tip_images, save_tip_image
 from classes.top_threshold import (
+    LIGHT_EXPOSURE_KEYS,
     read_exposure_limits, read_tip_selection, write_tip_selection,
     read_setup_setting, read_tip_threshold, read_top_threshold,
     write_setup_setting, write_tip_threshold, write_top_threshold,
@@ -248,12 +249,7 @@ class CameraGrabWorker(QObject):
             return True
 
         try:
-            settings = json.loads(SETTINGS_JSON.read_text())
-
-            exposure = settings.get(
-                f"{trigger_type}_exposure",
-                settings.get("exposure", 50000)
-            )
+            exposure = read_setup_setting(f"{trigger_type}_exposure")
 
             if hasattr(self._cam, "change_exposure"):
                 return self._cam.change_exposure(exposure, save=False)
@@ -1101,7 +1097,7 @@ class Bridge(QObject):
     def get_setup_setting(self, key):
         try:
             data = {"value": read_setup_setting(key)}
-            if key == "exposure":
+            if key == "exposure" or key in LIGHT_EXPOSURE_KEYS:
                 data["limits"] = read_exposure_limits()
             return j(data)
         except (ValueError, OSError) as exc:

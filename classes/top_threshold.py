@@ -10,6 +10,7 @@ DEFAULT_TOP_THRESHOLD = 80
 DEFAULT_TIP_THRESHOLD = 1
 CAMERA_NAMES = ("webcam", "lucid", "hikrobot", "basler", "econ")
 EXPOSURE_LIMITS = {"min_exposure": 0, "max_exposure": 150000}
+LIGHT_EXPOSURE_KEYS = ("white_exposure", "uv_exposure")
 
 
 def _read_settings():
@@ -61,6 +62,8 @@ def read_setup_setting(key):
         return str(settings.get(key) or "")
     if key == "exposure":
         return _parse_exposure(settings[key]) if key in settings else ""
+    if key in LIGHT_EXPOSURE_KEYS:
+        return _parse_exposure(settings.get(key, settings.get("exposure", 50000)))
     if key in EXPOSURE_LIMITS:
         return settings.get(key, EXPOSURE_LIMITS[key])
     raise ValueError("Unknown setup setting.")
@@ -93,7 +96,7 @@ def write_setup_setting(key, value):
     elif key == "jobid":
         if not value:
             raise ValueError("Enter a job ID.")
-    elif key == "exposure":
+    elif key == "exposure" or key in LIGHT_EXPOSURE_KEYS:
         value = _parse_exposure(value)
         limits = read_exposure_limits()
         if not limits["min"] <= value <= limits["max"]:

@@ -179,9 +179,12 @@ document.getElementById("shift_remove")?.addEventListener("click", async () => {
   }
 });
 
+const lightExposureKeys = ["white_exposure", "uv_exposure"];
+
 const quickSettings = {
   camera_name: "camera_name",
-  exposure: "exposure",
+  white_exposure: "white_exposure",
+  uv_exposure: "uv_exposure",
   min_exposure: "min_exposure",
   max_exposure: "max_exposure",
   jobid: "jobid",
@@ -194,9 +197,13 @@ const jsonSettings = {
     load: () => bridge.get_setup_setting("camera_name"),
     save: (value) => bridge.set_setup_setting("camera_name", value)
   },
-  exposure: {
-    load: () => bridge.get_setup_setting("exposure"),
-    save: (value) => bridge.set_setup_setting("exposure", value)
+  white_exposure: {
+    load: () => bridge.get_setup_setting("white_exposure"),
+    save: (value) => bridge.set_setup_setting("white_exposure", value)
+  },
+  uv_exposure: {
+    load: () => bridge.get_setup_setting("uv_exposure"),
+    save: (value) => bridge.set_setup_setting("uv_exposure", value)
   },
   min_exposure: {
     load: () => bridge.get_setup_setting("min_exposure"),
@@ -254,7 +261,7 @@ async function saveKey(key) {
     $(key).value = result.value;
     applyLock(key, true);
     if (key === "min_exposure" || key === "max_exposure") {
-      await loadJsonSetting("exposure", false);
+      await Promise.all(lightExposureKeys.map((exposureKey) => loadJsonSetting(exposureKey, false)));
     }
     const action = $(`c_${quickSettings[key]}`);
     (action.hidden ? save : action).focus();
@@ -302,12 +309,12 @@ async function loadJsonSetting(key, loadValue = true) {
       toast(result.message);
       return;
     }
-    if (key === "exposure") {
-      const input = $("exposure");
+    if (lightExposureKeys.includes(key)) {
+      const input = $(key);
       const limits = result.limits;
       input.min = limits.min;
       input.max = limits.max;
-      $("exposure_limits").textContent = `${limits.min}–${limits.max} µs`;
+      $(`${key}_limits`).textContent = `${limits.min}–${limits.max} µs`;
     }
     if (loadValue) {
       $(key).value = result.value;
