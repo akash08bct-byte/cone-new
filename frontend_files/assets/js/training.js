@@ -1,6 +1,7 @@
 let bridge = null;
 let bridgeReady = false;
 let liveMode = false;
+let liveRequest = false;
 let captureStage = "idle";
 let captureRequest = false;
 let captureRevision = 0;
@@ -93,9 +94,10 @@ function updateCameraFrame(base64Data) {
 
 function setButtons() {
   const sessionActive = ["capturing", "stopping"].includes(captureStage);
-  $("btnLiveStart").disabled = liveMode || sessionActive || captureRequest;
-  $("btnLiveStop").disabled = !liveMode || captureRequest;
-  $("btnStartTraining").disabled = liveMode || sessionActive || captureRequest;
+  const cameraBusy = liveMode || liveRequest || sessionActive || captureRequest;
+  $("btnLiveStart").disabled = cameraBusy;
+  $("btnLiveStop").disabled = !liveMode || liveRequest;
+  $("btnStartTraining").disabled = cameraBusy;
   $("btnStopTraining").disabled = captureRequest || captureStage !== "capturing";
   $("btnJobSave").disabled = captureRequest || jobLoading || jobBlocked;
   $("jobSelect").disabled = captureRequest;
@@ -103,11 +105,12 @@ function setButtons() {
   $("jobMaterial").disabled = captureRequest || jobLoading || jobBlocked;
   $("jobCount").disabled = captureRequest || jobLoading || jobBlocked;
   const retrainJob = $("retrainJob");
-  retrainJob.disabled = sessionActive || captureRequest || modelTrainingRequest || retrainJob.options.length < 2;
+  retrainJob.disabled = cameraBusy || modelTrainingRequest || retrainJob.options.length < 2;
   $("btnViewRetrainImages").disabled = retrainJob.disabled || !retrainJob.value;
   document.querySelectorAll(".sidebar-btn").forEach((button) => {
-    button.disabled = sessionActive || captureRequest || modelTrainingRequest;
+    button.disabled = cameraBusy || modelTrainingRequest;
   });
+  $("btnDeleteImage").disabled = cameraBusy || !selectedImage;
 }
 
 function currentJob() {
@@ -306,33 +309,45 @@ function applyCaptureStatus(data) {
 }
 
 async function startLive() {
-  const b = await initBridge();
-  if (!b || !b.startCamera) {
-    toast("Bridge not connected");
-    return;
-  }
-
-  const result = await callBridge("startCamera");
-  if (result !== "ok" && result !== "already_running") {
-    toast("Unable to start the camera");
-    return;
-  }
-  liveMode = true;
+  liveRequest = true;
   setButtons();
-  toast("Live camera started");
+  try {
+    const result = await callBridge("startCamera");
+    if (result !== "ok" && result !== "already_running") {
+      toast("Unable to start the camera");
+      return;
+    }
+    liveMode = true;
+    toast("Live camera started");
+  } catch (error) {
+    console.error("Live start failed:", error);
+    toast("Unable to start the camera");
+  } finally {
+    liveRequest = false;
+    setButtons();
+  }
 }
 
 async function stopLive() {
-  const b = await initBridge();
-  if (b && b.stopCamera) {
-    await callBridge("stopCamera");
-  }
-
-  liveMode = false;
-  $("previewStage").classList.remove("active");
-  $("cameraFeed").removeAttribute("src");
+  liveRequest = true;
   setButtons();
-  toast("Live camera stopped");
+  try {
+    const result = await callBridge("stopCamera");
+    if (result !== "ok") {
+      toast(result || "Unable to stop the camera");
+      return;
+    }
+    liveMode = false;
+    $("previewStage").classList.remove("active");
+    $("cameraFeed").removeAttribute("src");
+    toast("Live camera stopped");
+  } catch (error) {
+    console.error("Live stop failed:", error);
+    toast("Unable to stop the camera");
+  } finally {
+    liveRequest = false;
+    setButtons();
+  }
 }
 
 function startTraining() {
@@ -600,7 +615,7 @@ function selectImage(button, filename) {
   document.querySelectorAll(".thumb.active").forEach((item) => item.classList.remove("active"));
   button.classList.add("active");
   selectedImage = filename;
-  $("btnDeleteImage").disabled = false;
+  setButtons();
 }
 
 async function imageDataFor(jobId, filename) {

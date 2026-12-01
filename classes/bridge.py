@@ -601,19 +601,20 @@ class Bridge(QObject):
         return "ok"
 
 
-    @pyqtSlot()
+    @pyqtSlot(result=str)
     def stopCamera(self):
-        self.live_start = False
-
         if self.cam_worker:
             self.cam_worker.stop()
 
         if self.cam_thread:
             self.cam_thread.quit()
-            self.cam_thread.wait(5000)
+            if not self.cam_thread.wait(5000):
+                return "Camera is still stopping."
 
         self.cam_worker = None
         self.cam_thread = None
+        self.live_start = False
+        return "ok"
 
 
     @pyqtSlot(str, bool, str, str, result=str)

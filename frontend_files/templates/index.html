@@ -298,6 +298,9 @@
         btnStart.disabled = isRunning;
         btnStop.disabled = !isRunning;
         btnReset.disabled = isRunning;
+        document.querySelectorAll(".sidebar-btn").forEach((button) => {
+          button.disabled = isRunning;
+        });
       }
 
       document.addEventListener("DOMContentLoaded", () => {

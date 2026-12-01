@@ -221,13 +221,18 @@ button {
   box-shadow: 0 8px 18px rgba(60, 8, 17, 0.18);
 }
 
-.sidebar-btn:hover {
+.sidebar-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sidebar-btn:not(:disabled):hover {
   background: rgba(255, 255, 255, 0.14);
   color: #fff;
   transform: translateX(2px);
 }
 
-.sidebar-btn:hover .nav-mark {
+.sidebar-btn:not(:disabled):hover .nav-mark {
   color: #fff;
   opacity: 1;
 }
@@ -268,7 +273,7 @@ button {
 }
 
 .sidebar-btn.active .nav-home,
-.sidebar-btn:hover .nav-home {
+.sidebar-btn:not(:disabled):hover .nav-home {
   color: currentColor;
 }
 
