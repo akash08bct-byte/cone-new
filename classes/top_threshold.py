@@ -25,21 +25,23 @@ def _read_settings():
 
 def _parse_threshold(value):
     text = str(value).strip()
-    if text.isdecimal():
-        threshold = int(text)
-        if 1 <= threshold <= 100:
-            return threshold
+    threshold = float(text)
+    if 1 <= threshold <= 100:
+        return threshold
     raise ValueError("Enter a whole number from 1 to 100 for the threshold.")
 
 
 def read_top_threshold():
     settings = _read_settings()
-    value = settings.get("top_threshold", settings.get("threashold", DEFAULT_TOP_THRESHOLD))
+    value = settings.get("top_threshold", DEFAULT_TOP_THRESHOLD)
     return _parse_threshold(value)
 
 
 def read_tip_threshold():
     return _parse_threshold(_read_settings().get("tip_threshold", DEFAULT_TIP_THRESHOLD))
+
+def read_jobid():
+    return _read_settings().get("jobid")
 
 
 def write_top_threshold(value):

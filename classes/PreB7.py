@@ -7,7 +7,7 @@ import os, time, json, threading, warnings, sys
 from concurrent.futures import ThreadPoolExecutor
 import cv2
 from pathlib import Path
-from paths import APP_DIR
+from paths import MODELS_DIR
 import numpy as np
 from typing import Dict, Tuple, Optional, List
 
@@ -142,10 +142,10 @@ class B7KnnPredictor:
         return status, score
 
 
-def prediction_process(prediction_path,threshold,bgr_img, position = None, count_name=None):
-    # cv2.imwrite("cone_thrad.png",bgr_img)
-    print("[PreB7] using file:", __file__)
-    print("[PreB7] position:", position, "count_name:", count_name)
+def prediction_process(jobid,threshold,bgr_img, position = None, count_name=None):
+    
+    # prediction_path = MODELS_DIR / f"{jobid}/{position}.joblib"
+    # print(prediction_path,"+",threshold)
     # Speed knobs
     USE_COMPILE   = True   # try torch.compile on PyTorch 2.x
     WARMUP_ITERS  = 3        # GPU warmup passes

@@ -17,9 +17,9 @@ from classes.top_threshold import (
     LIGHT_EXPOSURE_KEYS,
     read_exposure_limits, read_tip_selection, write_tip_selection,
     read_setup_setting, read_tip_threshold, read_top_threshold,
-    write_setup_setting, write_tip_threshold, write_top_threshold,
+    write_setup_setting, write_tip_threshold, write_top_threshold,read_jobid
 )
-from classes.plc import uv_light_result, white_light_result, ensure_connected, white_light_signal, uv_light_signal
+from classes.Plc_connection import uv_light_result, white_light_result, ensure_connected, white_light_signal, uv_light_signal
 # Project Imports
 from paths import (
     APP_DIR, TRAINING_PAGE, CONTROLLER_PAGE, INDEX_PAGE, SETTINGS_PAGE, SETTINGS_JSON,
@@ -74,11 +74,10 @@ class CameraGrabWorker(QObject):
 
         self.cone = None
         self.tip = None
-
         # Prediction model
-        self.prediction_path = Path(
-            "ConeI_Data/models/b7_knn_artifact.joblib"
-        )
+        # self.prediction_path = Path(
+        #     "ConeI_Data/models/b7_knn_artifact.joblib"
+        # )
 
     def has_frame(self):
         with self.frame_lock:
@@ -92,11 +91,11 @@ class CameraGrabWorker(QObject):
             return self.latest_frame.copy()
 
     def _capture_frame(self):
-        frame = self._cam.capture_raw_image()
+        # frame = self._cam.capture_raw_image()
 
         # TEMPORARY TEST IMAGE:
         # Uncomment only for static image testing.
-        # frame = cv2.imread("tip_image_20260106_120856_602.bmp")
+        frame = cv2.imread("tip_image_20260106_120856_602.bmp")
 
         if frame is None:
             return None
@@ -125,10 +124,17 @@ class CameraGrabWorker(QObject):
                 except (OSError, ValueError, RuntimeError) as exc:
                     error_log("Save captured tip image", exc)
 
+            jobid = read_jobid()
+
+            if trigger_type == "white":
+                position = "top_white"
+            elif trigger_type == "uv":
+                position = "top_uv"
+
             result, value = prediction_process(
-                self.prediction_path,
+                jobid,
                 read_top_threshold(),
-                self.cone
+                self.cone,position=position
             )
 
             self.prediction_finished.emit(j({
@@ -1005,7 +1011,7 @@ class Bridge(QObject):
             self.uv_light_process = False
 
             self.cam_thread = QThread()
-
+            
             self.cam_worker = CameraGrabWorker(
                 self._create_and_open_camera_for_worker,
                 mode="prediction"

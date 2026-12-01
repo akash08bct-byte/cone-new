@@ -37,7 +37,7 @@ def white_light_signal():
 
     value = random.choice(values)
 
-    print("White Light PLC:", value)
+    # print("White Light PLC:", value)
 
     # Detect White Light ON only once
     if value == 1 and data == 0:
