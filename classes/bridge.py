@@ -149,6 +149,55 @@ class CameraGrabWorker(QObject):
                 "message": str(e)
             }))
 
+    
+    def _get_fresh_frame(self, trigger_type):
+
+        try:
+            exposure = float(
+                read_setup_setting(f"{trigger_type}_exposure")
+            )
+
+            # Exposure settings are in microseconds.
+            # Wait at least 100 ms, or exposure time + 50 ms.
+            wait_ms = max(100, int(exposure / 1000) + 50)
+
+            print(
+                f"[CAMERA] Waiting {wait_ms} ms for "
+                f"{trigger_type.upper()} exposure..."
+            )
+
+            QThread.msleep(wait_ms)
+
+            # Flush old buffered frames.
+            for i in range(5):
+
+                old_frame = self._capture_frame()
+
+                if old_frame is None:
+                    error_log(
+                        "Camera Buffer",
+                        f"Unable to flush frame {i + 1}"
+                    )
+                    return None
+
+            # This is the fresh frame after buffer flushing.
+            fresh_frame = self._capture_frame()
+
+            if fresh_frame is None:
+                return None
+
+            print(
+                f"[CAMERA] Fresh {trigger_type.upper()} frame captured"
+            )
+
+            return fresh_frame
+
+        except Exception as e:
+
+            error_log("Fresh Frame Capture", e)
+            return None
+
+
     @pyqtSlot()
     def start(self):
 
@@ -181,10 +230,11 @@ class CameraGrabWorker(QObject):
 
                     # Switch exposure before capturing
                     if trigger_type is not None:
-
+                        # Apply White / UV exposure first.
                         exposure_ok = self._set_trigger_exposure(trigger_type)
 
                         if not exposure_ok:
+
                             if self.mode == "prediction":
                                 self.prediction_finished.emit(j({
                                     "ok": False,
@@ -192,27 +242,25 @@ class CameraGrabWorker(QObject):
                                     "result": "ERROR",
                                     "message": f"Unable to set {trigger_type} exposure."
                                 }))
+
                             elif self.mode == "training":
                                 self.training_capture_signal.emit(
                                     trigger_type, None
                                 )
 
-                            QThread.msleep(10)
                             continue
 
-                        # Allow camera exposure adjustment to settle.
-                        # Grab/discard a frame after changing exposure.
-                        settle_frame = self._capture_frame()
+                        # Wait for the new exposure and get a fresh frame.
+                        frame = self._get_fresh_frame(trigger_type)
 
-                        if settle_frame is None:
-                            QThread.msleep(10)
-                            continue
+                    else:
 
-                    # Capture frame
-                    frame = self._capture_frame()
+                        # Normal live preview.
+                        frame = self._capture_frame()
+
 
                     if frame is None:
-                        QThread.msleep(5)
+                        QThread.msleep(10)
                         continue
 
                     with self.frame_lock:
