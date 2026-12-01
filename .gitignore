@@ -1,7 +1,7 @@
 # Python bytecode
 __pycache__/
 *.py[cod]
-
+ConeI_Data/error_log.txt
 # Local app output
 /ConeI_Data/error_log.txt
 /ConeI_Data/training_images/
