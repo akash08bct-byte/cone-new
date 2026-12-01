@@ -377,6 +377,7 @@ class Bridge(QObject):
             self.white_light_process = True
             self._show_training_frame(frame)
             white_light_result(1)
+            white_light_result(0)
         elif uv == 1 and not self.uv_light_process:
             if not self.save_training_images(frame, self.job_id, "top_uv", self.session_uv_count + 1):
                 self.training_phase = "capture_error"
@@ -385,6 +386,7 @@ class Bridge(QObject):
             self.uv_light_process = True
             self._show_training_frame(frame)
             uv_light_result(1)
+            uv_light_result(0)
 
     @pyqtSlot(str)
     def handle_prediction_result(self, data):
