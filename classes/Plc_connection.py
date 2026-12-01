@@ -297,6 +297,8 @@ def white_light_result(result):
     except Exception as e:
         print(f"White light result write failed: {e}")
         return False
+    finally:
+        write_register(WHITE_RESULT_ADDR, 0)
 
 
 def uv_light_result(result):
@@ -306,6 +308,8 @@ def uv_light_result(result):
     except Exception as e:
         print(f"UV light result write failed: {e}")
         return False
+    finally:
+        write_register(UV_RESULT_ADDR, 0)
     
 
 def close_clients():
