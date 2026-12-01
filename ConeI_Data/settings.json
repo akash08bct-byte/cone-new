@@ -1,10 +1,13 @@
 {
-    "camera_name": "webcam",
+    "camera_name": "lucid",
     "jobid": "gg_hh_jj",
-    "threashold": 80,
     "tip_images_selected": [
         "1795692715850095400_000021.bmp"
     ],
-    "exposure": 100.0,
-    "min_exposure": 1.0
+    "exposure": 2000.0,
+    "min_exposure": 1.0,
+    "top_threshold": 80,
+    "tip_threshold": 2,
+    "white_exposure": 25000,
+    "uv_exposure": 80000
 }

@@ -18,8 +18,7 @@ from classes.top_threshold import (
     read_setup_setting, read_tip_threshold, read_top_threshold,
     write_setup_setting, write_tip_threshold, write_top_threshold,
 )
-from classes.Plc_connection import uv_light_result, white_light_result, ensure_connected
-from classes.Plc_connection import read_register, WHITE_LIGHT_ADDR, UV_LIGHT_ADDR
+from classes.Plc_connection import uv_light_result, white_light_result, ensure_connected, white_light_signal, uv_light_signal
 # Project Imports
 from paths import (
     APP_DIR, TRAINING_PAGE, CONTROLLER_PAGE, INDEX_PAGE, SETTINGS_PAGE, SETTINGS_JSON,
@@ -91,11 +90,11 @@ class CameraGrabWorker(QObject):
             return self.latest_frame.copy()
 
     def _capture_frame(self):
-        # frame = self._cam.capture_raw_image()
+        frame = self._cam.capture_raw_image()
 
         # TEMPORARY TEST IMAGE:
         # Uncomment only for static image testing.
-        frame = cv2.imread("tip_image_20260106_120856_602.bmp")
+        # frame = cv2.imread("tip_image_20260106_120856_602.bmp")
 
         if frame is None:
             return None
@@ -168,9 +167,32 @@ class CameraGrabWorker(QObject):
             self.status.emit(f"{self.mode} camera started")
 
             while self._running:
-
                 try:
+                    trigger_type = None
 
+                    # Check PLC prediction request BEFORE grabbing frame
+                    if self.mode == "prediction":
+                        try:
+                            trigger_type = self.prediction_requests.get_nowait()
+                        except Empty:
+                            pass
+
+                    # Switch exposure before capturing inspection image
+                    if trigger_type is not None:
+
+                        exposure_ok = self._set_trigger_exposure(trigger_type)
+
+                        if not exposure_ok:
+                            self.prediction_finished.emit(j({
+                                "ok": False,
+                                "trigger": trigger_type,
+                                "result": "ERROR",
+                                "message": f"Unable to set {trigger_type} exposure."
+                            }))
+                            QThread.msleep(10)
+                            continue
+
+                    # Capture after exposure change
                     frame = self._capture_frame()
 
                     if frame is None:
@@ -181,29 +203,22 @@ class CameraGrabWorker(QObject):
                         first_frame = self.latest_frame is None
                         self.latest_frame = frame.copy()
 
-                    trigger_type = None
-                    if self.mode == "prediction":
-                        try:
-                            trigger_type = self.prediction_requests.get_nowait()
-                        except Empty:
-                            pass
-
                     if self.mode != "live" and not first_frame and trigger_type is None:
                         QThread.msleep(5)
                         continue
 
                     base64_data = encode_jpg(frame)
+
                     if base64_data:
                         self.frame_signal.emit(base64_data)
 
+                    # Prediction using frame captured at the selected exposure
                     if trigger_type is not None:
                         self._process_prediction(frame, trigger_type)
 
                 except Exception as e:
-
                     self.status.emit(f"Grab error: {e}")
                     error_log("CameraGrabWorker", e)
-
                     QThread.msleep(50)
 
                 QThread.msleep(10)
@@ -226,6 +241,33 @@ class CameraGrabWorker(QObject):
             self._cam = None
 
             self.status.emit("Camera grabbing stopped")
+
+    def _set_trigger_exposure(self, trigger_type):
+
+        if trigger_type not in ("white", "uv"):
+            return True
+
+        try:
+            settings = json.loads(SETTINGS_JSON.read_text())
+
+            exposure = settings.get(
+                f"{trigger_type}_exposure",
+                settings.get("exposure", 50000)
+            )
+
+            if hasattr(self._cam, "change_exposure"):
+                return self._cam.change_exposure(exposure, save=False)
+
+            # For other camera types, implement their own exposure method.
+            error_log(
+                "Exposure",
+                f"Camera does not support dynamic exposure for {trigger_type}"
+            )
+            return False
+
+        except Exception as e:
+            error_log("Set Trigger Exposure", e)
+            return False
 
     @pyqtSlot()
     def stop(self):
@@ -287,8 +329,8 @@ class Bridge(QObject):
             self._set_prediction_status("Camera could not open. Check the camera connection and settings.")
             return
 
-        white = read_register(WHITE_LIGHT_ADDR)
-        uv = read_register(UV_LIGHT_ADDR)
+        white = white_light_signal()
+        uv = uv_light_signal()
 
         if white is not None:
             if white == 1 and not self.white_light_process:
@@ -313,8 +355,8 @@ class Bridge(QObject):
             return
 
         # Training requests have their own registers. Register 400 reports machine status.
-        white = read_register(WHITE_LIGHT_ADDR)
-        uv = read_register(UV_LIGHT_ADDR)
+        white = white_light_signal()
+        uv = uv_light_signal()
         if white is not None and white != 1:
             self.white_light_process = False
         if uv is not None and uv != 1:

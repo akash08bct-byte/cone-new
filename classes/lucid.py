@@ -102,6 +102,58 @@ class LucidCamera:
             self.is_running = False
             return False
 
+    def change_exposure(self, exposure, save=True):
+        """
+        Change exposure dynamically while the camera is streaming.
+        Exposure unit: microseconds (µs)
+        """
+        if not self.check_connection():
+            print("❌ Camera is not running.")
+            return False
+
+        try:
+            nodemap = self.device.nodemap
+
+            # Disable automatic exposure
+            nodemap["ExposureAuto"].value = "Off"
+
+            exposure_node = nodemap["ExposureTime"]
+
+            min_exp = float(exposure_node.min)
+            max_exp = float(exposure_node.max)
+
+            # Validate and clamp exposure
+            exposure = float(exposure)
+            exposure = float(np.clip(exposure, min_exp, max_exp))
+
+            # Change exposure while streaming
+            exposure_node.value = exposure
+
+            actual_exposure = float(exposure_node.value)
+
+            print(f"✅ Exposure changed: {actual_exposure:.2f} µs")
+
+            # Save to settings JSON
+            if save:
+                settings = self.load_settings_json(SETTINGS_JSON)
+                settings["exposure"] = actual_exposure
+                settings["camera_details"] = {
+                    "camera": "lucid",
+                    "current": actual_exposure,
+                    "min": min_exp,
+                    "max": max_exp
+                }
+
+                SETTINGS_JSON.write_text(
+                    json.dumps(settings, indent=2)
+                )
+
+            return True
+
+        except Exception as e:
+            error_log("Exposure Change", e)
+            return False
+
     def check_connection(self):
         return bool(self.device) and bool(self.is_running)
 
