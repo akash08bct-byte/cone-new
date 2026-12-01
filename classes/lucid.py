@@ -101,6 +101,16 @@ class LucidCamera:
             self.devices = None
             self.is_running = False
             return False
+        
+    def get_exposure(self):
+        if not self.check_connection():
+            return None
+
+        try:
+            return float(self.device.nodemap["ExposureTime"].value)
+        except Exception as e:
+            error_log("Get Exposure", e)
+            return None
 
     def change_exposure(self, exposure, save=True):
         """

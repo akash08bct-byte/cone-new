@@ -51,6 +51,7 @@ class CameraGrabWorker(QObject):
     frame_signal = pyqtSignal(str)
     cone_tip = pyqtSignal(str)
     status = pyqtSignal(str)
+    training_capture_signal = pyqtSignal(str, object)
 
     # Sends prediction result to Bridge
     prediction_finished = pyqtSignal(str)
@@ -157,7 +158,6 @@ class CameraGrabWorker(QObject):
         self._running = True
 
         try:
-
             self._cam = self._cam_factory()
 
             if self._cam is None:
@@ -168,32 +168,47 @@ class CameraGrabWorker(QObject):
             self.status.emit(f"{self.mode} camera started")
 
             while self._running:
+
                 try:
                     trigger_type = None
 
-                    # Check PLC prediction request BEFORE grabbing frame
-                    if self.mode == "prediction":
+                    # Get triggered capture request
+                    if self.mode in ("prediction", "training"):
                         try:
                             trigger_type = self.prediction_requests.get_nowait()
                         except Empty:
                             pass
 
-                    # Switch exposure before capturing inspection image
+                    # Switch exposure before capturing
                     if trigger_type is not None:
 
                         exposure_ok = self._set_trigger_exposure(trigger_type)
 
                         if not exposure_ok:
-                            self.prediction_finished.emit(j({
-                                "ok": False,
-                                "trigger": trigger_type,
-                                "result": "ERROR",
-                                "message": f"Unable to set {trigger_type} exposure."
-                            }))
+                            if self.mode == "prediction":
+                                self.prediction_finished.emit(j({
+                                    "ok": False,
+                                    "trigger": trigger_type,
+                                    "result": "ERROR",
+                                    "message": f"Unable to set {trigger_type} exposure."
+                                }))
+                            elif self.mode == "training":
+                                self.training_capture_signal.emit(
+                                    trigger_type, None
+                                )
+
                             QThread.msleep(10)
                             continue
 
-                    # Capture after exposure change
+                        # Allow camera exposure adjustment to settle.
+                        # Grab/discard a frame after changing exposure.
+                        settle_frame = self._capture_frame()
+
+                        if settle_frame is None:
+                            QThread.msleep(10)
+                            continue
+
+                    # Capture frame
                     frame = self._capture_frame()
 
                     if frame is None:
@@ -204,25 +219,35 @@ class CameraGrabWorker(QObject):
                         first_frame = self.latest_frame is None
                         self.latest_frame = frame.copy()
 
-                    if self.mode != "live" and not first_frame and trigger_type is None:
-                        QThread.msleep(5)
-                        continue
+                    # Preview
+                    if self.mode == "live" or first_frame or trigger_type is not None:
 
-                    base64_data = encode_jpg(frame)
+                        base64_data = encode_jpg(frame)
 
-                    if base64_data:
-                        self.frame_signal.emit(base64_data)
+                        if base64_data:
+                            self.frame_signal.emit(base64_data)
 
-                    # Prediction using frame captured at the selected exposure
-                    if trigger_type is not None:
+                    # ---------------- TRAINING ----------------
+                    if self.mode == "training" and trigger_type is not None:
+
+                        self.training_capture_signal.emit(
+                            trigger_type,
+                            frame.copy()
+                        )
+
+                    # ---------------- PREDICTION ----------------
+                    elif self.mode == "prediction" and trigger_type is not None:
+
                         self._process_prediction(frame, trigger_type)
 
                 except Exception as e:
+
                     self.status.emit(f"Grab error: {e}")
                     error_log("CameraGrabWorker", e)
+
                     QThread.msleep(50)
 
-                QThread.msleep(10)
+                QThread.msleep(5)
 
         except Exception as e:
 
@@ -252,7 +277,7 @@ class CameraGrabWorker(QObject):
             exposure = read_setup_setting(f"{trigger_type}_exposure")
 
             if hasattr(self._cam, "change_exposure"):
-                return self._cam.change_exposure(exposure, save=False)
+                return self._cam.change_exposure(float(exposure), save=False)
 
             # For other camera types, implement their own exposure method.
             error_log(
@@ -350,38 +375,122 @@ class Bridge(QObject):
             self.training_phase = "camera_error"
             return
 
-        # Training requests have their own registers. Register 400 reports machine status.
         white = white_light_signal()
         uv = uv_light_signal()
-        if white is not None and white != 1:
-            self.white_light_process = False
-        if uv is not None and uv != 1:
-            self.uv_light_process = False
 
-        frame = self.cam_worker.get_latest_frame()
-        if frame is None:
-            self.training_phase = "camera"
+        if white is None or uv is None:
+            self.training_phase = "plc_error"
             return
 
-        self.training_phase = "plc_error" if white is None or uv is None else "waiting"
+        self.training_phase = "waiting"
 
+        # Reset trigger states when PLC signal becomes OFF
+        if white != 1:
+            self.white_light_process = False
+
+        if uv != 1:
+            self.uv_light_process = False
+
+        # WHITE trigger
         if white == 1 and not self.white_light_process:
-            if not self.save_training_images(frame, self.job_id, "top_white", self.session_white_count + 1):
-                self.training_phase = "capture_error"
-                return
-            self.session_white_count += 1
-            self.white_light_process = True
-            self._show_training_frame(frame)
-            white_light_result(1)
-        elif uv == 1 and not self.uv_light_process:
-            if not self.save_training_images(frame, self.job_id, "top_uv", self.session_uv_count + 1):
-                self.training_phase = "capture_error"
-                return
-            self.session_uv_count += 1
-            self.uv_light_process = True
-            self._show_training_frame(frame)
-            uv_light_result(1)
 
+            self.white_light_process = True
+
+            self.cam_worker.prediction_requests.put("white")
+
+            self.training_phase = "white_capture"
+            return
+
+        # UV trigger
+        if uv == 1 and not self.uv_light_process:
+
+            self.uv_light_process = True
+
+            self.cam_worker.prediction_requests.put("uv")
+
+            self.training_phase = "uv_capture"
+            return
+
+    @pyqtSlot(str, object)
+    def handle_training_capture(self, trigger_type, frame):
+
+        try:
+
+            if frame is None:
+                self.training_phase = "capture_error"
+
+                if trigger_type == "white":
+                    white_light_result(2)
+
+                elif trigger_type == "uv":
+                    uv_light_result(2)
+
+                error_log(
+                    "Training Capture",
+                    f"{trigger_type} exposure or image capture failed"
+                )
+
+                return
+
+            if trigger_type == "white":
+
+                position = "top_white"
+                sequence = self.session_white_count + 1
+
+            elif trigger_type == "uv":
+
+                position = "top_uv"
+                sequence = self.session_uv_count + 1
+
+            else:
+                return
+
+            # Save original captured frame
+            success = self.save_training_images(
+                frame,
+                self.job_id,
+                position,
+                sequence
+            )
+
+            if not success:
+
+                self.training_phase = "capture_error"
+
+                if trigger_type == "white":
+                    white_light_result(2)
+
+                else:
+                    uv_light_result(2)
+
+                return
+
+            # Update counters
+            if trigger_type == "white":
+
+                self.session_white_count += 1
+                self._show_training_frame(frame)
+                white_light_result(1)
+
+            elif trigger_type == "uv":
+
+                self.session_uv_count += 1
+                self._show_training_frame(frame)
+                uv_light_result(1)
+
+            self.training_phase = "waiting"
+
+        except Exception as e:
+
+            error_log("Training Capture Handler", e)
+            self.training_phase = "capture_error"
+
+            if trigger_type == "white":
+                white_light_result(2)
+
+            elif trigger_type == "uv":
+                uv_light_result(2)
+                
     @pyqtSlot(str)
     def handle_prediction_result(self, data):
 
@@ -666,6 +775,10 @@ class Bridge(QObject):
             self.cam_worker.moveToThread(self.cam_thread)
 
             self.cam_worker.frame_signal.connect(self.frame_signal.emit)
+
+            self.cam_worker.training_capture_signal.connect(
+                self.handle_training_capture
+            )
 
             self.cam_thread.started.connect(
                 self.cam_worker.start
