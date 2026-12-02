@@ -9,7 +9,7 @@ import threading
 from queue import Empty, SimpleQueue
 import cv2
 import base64
-from classes.split_thread import split_thread_tip
+from classes.split_thread_rfdetr_model import split_thread_tip
 from classes.shifts import add_shift, list_shifts, remove_shift
 from classes.PreB7 import prediction_process
 from classes.tip_images import TIP_FOLDER_NAME, list_tip_images, save_tip_image
@@ -19,7 +19,7 @@ from classes.top_threshold import (
     read_setup_setting, read_tip_threshold, read_top_threshold,
     write_setup_setting, write_tip_threshold, write_top_threshold,read_jobid
 )
-from classes.Plc_connection import uv_light_result, white_light_result, ensure_connected, white_light_signal, uv_light_signal
+from classes.plc import uv_light_result, white_light_result, ensure_connected, white_light_signal, uv_light_signal
 # Project Imports
 from paths import (
     APP_DIR, TRAINING_PAGE, CONTROLLER_PAGE, INDEX_PAGE, SETTINGS_PAGE, SETTINGS_JSON,
@@ -120,6 +120,8 @@ class CameraGrabWorker(QObject):
 
             if tip_data:
                 try:
+                    # from classes.compare_tips import compare_tips
+                    # result = compare_tips(self.tip)
                     save_tip_image(base64.b64decode(tip_data))
                 except (OSError, ValueError, RuntimeError) as exc:
                     error_log("Save captured tip image", exc)

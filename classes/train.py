@@ -11,7 +11,7 @@ from torchvision import models, transforms
 from torch.utils.data import Dataset, DataLoader
 from sklearn.neighbors import NearestNeighbors
 from tqdm import tqdm
-from classes.split_thread import split_thread_tip
+from classes.split_thread_rfdetr_model import split_thread_tip
 
 # ================= EFFICIENTNET B7 =================
 

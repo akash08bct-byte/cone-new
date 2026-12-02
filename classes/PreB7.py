@@ -144,7 +144,7 @@ class B7KnnPredictor:
 
 def prediction_process(jobid,threshold,bgr_img, position = None, count_name=None):
     
-    # prediction_path = MODELS_DIR / f"{jobid}/{position}.joblib"
+    prediction_path = MODELS_DIR / f"{jobid}/{position}.joblib"
     # print(prediction_path,"+",threshold)
     # Speed knobs
     USE_COMPILE   = True   # try torch.compile on PyTorch 2.x

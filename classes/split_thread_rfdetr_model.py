@@ -1,43 +1,15 @@
 
 import cv2
 import numpy as np
-
 from pathlib import Path
 from rfdetr import RFDETRSegNano
 from paths import CHECKPOINT_PATH
-
-
-# ==================================================
-# CONFIGURATION
-# ==================================================
-
-# Trained RF-DETR model checkpoint
-# CHECKPOINT_PATH = (r"checkpoint_best_ema.pth")
-
-# Accept either a single image or a folder
-IMAGE_PATH = (r"top_uv")
-
-# Main output folder
-OUTPUT_DIR = "PREDICTION_OUTPUT_TIP_UV"
-
-# Prediction confidence threshold
-CONFIDENCE_THRESHOLD = 0.25
-
-# Model device
-DEVICE = "cpu"
-
-# Supported image formats
-IMAGE_EXTENSIONS = {
-    ".jpg", ".jpeg", ".png", ".bmp",
-    ".webp", ".tif", ".tiff"
-}
-
 
 # ==================================================
 # LOAD MODEL
 # ==================================================
 
-def load_model(checkpoint_path=CHECKPOINT_PATH, device=DEVICE):
+def load_model(checkpoint_path=CHECKPOINT_PATH, device="cpu"):
 
     checkpoint = Path(checkpoint_path)
 
@@ -57,20 +29,19 @@ def load_model(checkpoint_path=CHECKPOINT_PATH, device=DEVICE):
 
     return model
 
-
 # ==================================================
 # GET DETECTION MASKS
 # ==================================================
 
-def get_detection_masks(img, model):
+def get_detection_masks(img):
 
     if img is None:
         raise ValueError("Image is empty.")
 
     # RF-DETR prediction
-    detections = model.predict(
+    detections = load_model().predict(
         img,
-        threshold=CONFIDENCE_THRESHOLD
+        threshold=0.25
     )
 
     masks = detections.mask
@@ -146,7 +117,6 @@ def get_detection_masks(img, model):
 
     return cone_mask, tip_mask
 
-
 # ==================================================
 # CUT IMAGE
 # ==================================================
@@ -171,7 +141,7 @@ def cut(img, mask):
 # SPLIT THREAD AND TIP
 # ==================================================
 
-def split_thread_tip(img, model):
+def split_thread_tip(img):
 
     if img is None:
         raise ValueError(
@@ -180,8 +150,7 @@ def split_thread_tip(img, model):
 
     # Get both segmentation masks
     cone_mask, tip_mask = get_detection_masks(
-        img,
-        model
+        img
     )
 
     # Remove tip from cone
@@ -206,192 +175,7 @@ def split_thread_tip(img, model):
     return [thread, tip]
 
 
-# ==================================================
-# PROCESS SINGLE IMAGE
-# ==================================================
-
-def process_image(image_file, model, thread_dir, tip_dir):
-
-    print(f"\nProcessing: {image_file.name}")
-
-    image = cv2.imread(str(image_file))
-
-    if image is None:
-
-        print("Unable to read image. Skipping...")
-
-        return False
-
-    try:
-
-        # Split thread and tip
-        thread, tip = split_thread_tip(
-            image,
-            model
-        )
-
-        # Output paths
-        thread_output = (
-            thread_dir /
-            f"{image_file.stem}_thread.png"
-        )
-
-        tip_output = (
-            tip_dir /
-            f"{image_file.stem}_tip.png"
-        )
-
-        # Save thread
-        if not cv2.imwrite(
-            str(thread_output),
-            thread
-        ):
-            raise RuntimeError(
-                f"Unable to save thread: {thread_output}"
-            )
-
-        # Save tip
-        if not cv2.imwrite(
-            str(tip_output),
-            tip
-        ):
-            raise RuntimeError(
-                f"Unable to save tip: {tip_output}"
-            )
-
-        print("Saved Thread:", thread_output)
-
-        print("Saved Tip   :", tip_output)
-
-        return True
-
-    except Exception as error:
-
-        print(f"Processing failed: {error}")
-
-        return False
-
-
-# ==================================================
-# MAIN EXECUTION
-# ==================================================
-
-def main():
-
-    # ----------------------------------------------
-    # INPUT HANDLING
-    # ----------------------------------------------
-
-    input_path = Path(IMAGE_PATH)
-
-    if input_path.is_file():
-
-        if input_path.suffix.lower() not in IMAGE_EXTENSIONS:
-
-            raise ValueError(
-                f"Unsupported image format: {input_path.suffix}"
-            )
-
-        image_files = [input_path]
-
-    elif input_path.is_dir():
-
-        image_files = [
-            file
-            for file in sorted(input_path.iterdir())
-            if file.is_file()
-            and file.suffix.lower() in IMAGE_EXTENSIONS
-        ]
-
-    else:
-
-        raise FileNotFoundError(
-            f"Input path not found: {IMAGE_PATH}"
-        )
-
-    if not image_files:
-
-        raise ValueError(
-            "No supported images found in the input path."
-        )
-
-    # ----------------------------------------------
-    # CREATE OUTPUT FOLDERS
-    # ----------------------------------------------
-
-    output_path = Path(OUTPUT_DIR)
-
-    thread_dir = output_path / "thread"
-
-    tip_dir = output_path / "tip"
-
-    thread_dir.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    tip_dir.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    # ----------------------------------------------
-    # LOAD MODEL
-    # ----------------------------------------------
-
-    model = load_model()
-
-    # ----------------------------------------------
-    # PROCESS IMAGES
-    # ----------------------------------------------
-
-    total_images = len(image_files)
-
-    success_count = 0
-
-    failed_count = 0
-
-    print("\n==========================================")
-
-    print("       RF-DETR THREAD AND TIP SPLITTING")
-
-    print("==========================================")
-
-    print(f"Total images: {total_images}")
-
-    for index, image_file in enumerate(
-        image_files,
-        start=1
-    ):
-
-        print(f"\n[{index}/{total_images}]")
-
-        success = process_image(
-            image_file,
-            model,
-            thread_dir,
-            tip_dir
-        )
-
-        if success:
-
-            success_count += 1
-
-        else:
-
-            failed_count += 1
-
-    # ----------------------------------------------
-    # FINAL SUMMARY
-    # ----------------------------------------------
-
-    print("\nAll processing completed!")
-
-
-# ==================================================
-# SCRIPT ENTRY POINT
-# ==================================================
 
 if __name__ == "__main__":
-
-    main()
+    img = cv2.imread("tip_image_20260106_120856_602.bmp")
+    split_thread_tip(img)

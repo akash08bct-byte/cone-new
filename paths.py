@@ -45,7 +45,7 @@ LICENSE_FILE = APP_DIR / "hardware_key.lic"
 FRONT_END = APP_DIR / "frontend_files"
 TEMPLATES_DIR      = FRONT_END / "templates"
 ASSETS = FRONT_END / "assets"
-CHECKPOINT_PATH = APP_DIR / "checkpoint_best_ema.pth.zip"
+
 
 INDEX_PAGE  = TEMPLATES_DIR / "index.html"
 TRAINING_PAGE  = TEMPLATES_DIR / "training.html"
@@ -70,8 +70,10 @@ SETTINGS_JSON = RUN_DIR / "settings.json"
 ERROR_LOG = RUN_DIR / "error_log.txt"
 TRAINING_IMG = RUN_DIR / "training_images"
 GOOD_TIP = TRAINING_IMG / "tip_image"
+CHECKPOINT_PATH = MODELS_DIR / "checkpoint_best_ema.pth.zip"
 # =====================================================
 # ENSURE RUNTIME DIRECTORIES
 # =====================================================
 
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
+GOOD_TIP.mkdir(parents=True, exist_ok=True)

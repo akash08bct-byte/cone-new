@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from classes.split_thread import split_thread_tip
+from classes.split_thread_rfdetr_model import split_thread_tip
 
 
 def training_image_paths(image_dir):
