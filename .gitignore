@@ -5,3 +5,5 @@ ConeI_Data/error_log.txt
 # Local app output
 /ConeI_Data/error_log.txt
 /ConeI_Data/training_images/
+
+checkpoint_best_ema.pth.zip
