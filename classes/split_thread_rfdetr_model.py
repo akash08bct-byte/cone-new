@@ -128,14 +128,50 @@ def cut(img, mask):
             "Cannot cut an empty mask."
         )
 
-    # Create output with original image dimensions
-    output = np.zeros_like(img)
+    # Find object coordinates
+    y_coords, x_coords = np.where(mask)
 
-    # Keep only the selected object
-    output[mask] = img[mask]
+    # Get bounding box
+    x_min = np.min(x_coords)
+    x_max = np.max(x_coords) + 1
+
+    y_min = np.min(y_coords)
+    y_max = np.max(y_coords) + 1
+
+    # Crop object from original image
+    cropped_image = img[
+        y_min:y_max,
+        x_min:x_max
+    ]
+
+    cropped_mask = mask[
+        y_min:y_max,
+        x_min:x_max
+    ]
+
+    # Calculate square dimensions
+    height, width = cropped_image.shape[:2]
+    square_size = max(height, width)
+
+    # Create square output
+    output = np.zeros(
+        (square_size, square_size, 3),
+        dtype=img.dtype
+    )
+
+    # Calculate center position
+    x_offset = (square_size - width) // 2
+    y_offset = (square_size - height) // 2
+
+    # Place object at the center
+    output_region = output[
+        y_offset:y_offset + height,
+        x_offset:x_offset + width
+    ]
+
+    output_region[cropped_mask] = cropped_image[cropped_mask]
 
     return output
-
 
 # ==================================================
 # SPLIT THREAD AND TIP
@@ -172,7 +208,7 @@ def split_thread_tip(img):
         tip_mask
     )
 
-    return [thread, tip]
+    return thread, tip
 
 
 
