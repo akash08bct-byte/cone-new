@@ -2,10 +2,10 @@ import cv2
 import numpy as np
 import os
 from math import sqrt
-from paths import GOOD_TIP, SETTINGS_JSON
+from paths import GOOD_TIP
 import json
+from classes.top_threshold import read_tip_threshold,read_tip_selection
 from classes.split_thread_rfdetr_model import SplitThread
-
 split_thread = SplitThread()
 
 # -----------------------------
@@ -119,14 +119,17 @@ def compare_tips(test_img):
     if test is None:
         raise FileNotFoundError("Test image not found")
 
-    if not SETTINGS_JSON.exists():
-        raise FileNotFoundError(f"settings.json not found: {SETTINGS_JSON}")
+    # if not SETTINGS_JSON.exists():
+    #     raise FileNotFoundError(f"settings.json not found: {SETTINGS_JSON}")
 
-    with open(SETTINGS_JSON, "r", encoding="utf-8") as f:
-        settings = json.load(f)
+    # with open(SETTINGS_JSON, "r", encoding="utf-8") as f:
+    #     settings = json.load(f)
 
-    selected_names = settings.get("tip_images_selected", [])
-    tip_confidence = float(settings.get("tip_threshold", 5.0))
+    # selected_names = settings.get("tip_images_selected", [])
+    # tip_confidence = float(settings.get("tip_threshold", 5.0))
+
+    selected_names = read_tip_selection()
+    tip_confidence = read_tip_threshold()
 
     if not selected_names:
         return "BAD", 0

@@ -188,7 +188,8 @@ const quickSettings = {
   min_exposure: "min_exposure",
   max_exposure: "max_exposure",
   jobid: "jobid",
-  top_threshold: "top_threshold",
+  top_white_threshold: "top_white_threshold",
+  top_uv_threshold: "top_uv_threshold",
   tip_threshold: "tip_threshold"
 };
 
@@ -217,9 +218,13 @@ const jsonSettings = {
     load: loadJobSetting,
     save: (value) => bridge.set_setup_setting("jobid", value)
   },
-  top_threshold: {
-    load: () => bridge.get_top_threshold(),
-    save: (value) => bridge.set_top_threshold(value)
+  top_white_threshold: {
+    load: () => bridge.get_top_white_threshold(),
+    save: (value) => bridge.set_top_white_threshold(value)
+  },
+  top_uv_threshold: {
+    load: () => bridge.get_top_uv_threshold(),
+    save: (value) => bridge.set_top_uv_threshold(value)
   },
   tip_threshold: {
     load: () => bridge.get_tip_threshold(),

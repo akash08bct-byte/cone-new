@@ -16,8 +16,8 @@ from classes.tip_images import  list_tip_images
 from classes.top_threshold import (
     LIGHT_EXPOSURE_KEYS,
     read_exposure_limits, read_tip_selection, write_tip_selection,
-    read_setup_setting, read_tip_threshold, read_top_threshold,
-    write_setup_setting, write_tip_threshold, write_top_threshold,read_jobid
+    read_setup_setting, read_tip_threshold, read_top_white_threshold,read_top_uv_threshold,
+    write_setup_setting, write_tip_threshold, write_top_white_threshold,write_top_uv_threshold,read_jobid
 )
 from classes.plc import uv_light_result, white_light_result, ensure_connected, white_light_signal, uv_light_signal
 # Project Imports
@@ -139,12 +139,17 @@ class CameraGrabWorker(QObject):
 
                 if trigger_type == "white":
                     position = "top_white"
+                    threshold = read_top_white_threshold()
                 elif trigger_type == "uv":
                     position = "top_uv"
+                    threshold = read_top_uv_threshold()
+                else:
+                    position = "top_white"
+                    threshold = read_top_white_threshold()
 
                 result, value = prediction_process(
                     jobid,
-                    read_top_threshold(),
+                    threshold,
                     self.cone,position=position
                 )
 
@@ -1286,17 +1291,35 @@ class Bridge(QObject):
             return j({"error": "Storage status unavailable"})
 
     @pyqtSlot(result=str)
-    def get_top_threshold(self):
+    def get_top_white_threshold(self):
         try:
-            return j({"value": read_top_threshold()})
+            return j({"value": read_top_white_threshold()})
         except (ValueError, TypeError, OSError) as exc:
             error_log("Read top threshold", exc)
             return j({"message": "Could not read the top threshold."})
 
     @pyqtSlot(str, result=str)
-    def set_top_threshold(self, value):
+    def set_top_white_threshold(self, value):
         try:
-            return j({"value": write_top_threshold(value)})
+            return j({"value": write_top_white_threshold(value)})
+        except ValueError as exc:
+            return j({"message": str(exc)})
+        except (TypeError, OSError) as exc:
+            error_log("Save top threshold", exc)
+            return j({"message": "Could not save the top threshold."})
+
+    @pyqtSlot(result=str)
+    def get_top_uv_threshold(self):
+        try:
+            return j({"value": read_top_uv_threshold()})
+        except (ValueError, TypeError, OSError) as exc:
+            error_log("Read top threshold", exc)
+            return j({"message": "Could not read the top threshold."})
+
+    @pyqtSlot(str, result=str)
+    def set_top_uv_threshold(self, value):
+        try:
+            return j({"value": write_top_uv_threshold(value)})
         except ValueError as exc:
             return j({"message": str(exc)})
         except (TypeError, OSError) as exc:

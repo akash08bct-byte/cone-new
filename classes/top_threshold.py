@@ -31,9 +31,14 @@ def _parse_threshold(value):
     raise ValueError("Enter a whole number from 1 to 100 for the threshold.")
 
 
-def read_top_threshold():
+def read_top_white_threshold():
     settings = _read_settings()
-    value = settings.get("top_threshold", DEFAULT_TOP_THRESHOLD)
+    value = settings.get("top_white_threshold", DEFAULT_TOP_THRESHOLD)
+    return _parse_threshold(value)
+
+def read_top_uv_threshold():
+    settings = _read_settings()
+    value = settings.get("top_uv_threshold", DEFAULT_TOP_THRESHOLD)
     return _parse_threshold(value)
 
 
@@ -44,8 +49,11 @@ def read_jobid():
     return _read_settings().get("jobid")
 
 
-def write_top_threshold(value):
-    return _write_threshold("top_threshold", value)
+def write_top_white_threshold(value):
+    return _write_threshold("top_white_threshold", value)
+
+def write_top_uv_threshold(value):
+    return _write_threshold("top_uv_threshold", value)
 
 
 def write_tip_threshold(value):
