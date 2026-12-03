@@ -1,4 +1,3 @@
-import torch
 import os
 import sys
 
@@ -12,16 +11,16 @@ os.environ["QT_OPENGL"] = "software"
 os.environ["QT_QUICK_BACKEND"] = "software"
 os.environ["QTWEBENGINE_DISABLE_SANDBOX"] = "1"
 
-from PyQt5.QtWebEngineWidgets import QWebEngineView, QWebEngineSettings, QWebEnginePage
+from PyQt5.QtWebEngineWidgets import QWebEngineView, QWebEngineSettings
 from PyQt5.QtWebChannel import QWebChannel
 from PyQt5.QtWidgets import QMainWindow
-from PyQt5.QtCore import QUrl, QSettings, QEvent, Qt, QTimer
+from PyQt5.QtCore import QUrl, QSettings, Qt
 from PyQt5.QtWidgets import QApplication
 from classes.hardware import get_hardware_id
 from pathlib import Path
 from classes.bridge import Bridge
-from classes.tip_images import tip_folder
-from paths import INDEX_PAGE,REPORT_PAGE,TEMPLATES_DIR,SETTINGS_JSON,LICENSE_FILE,KEY_GENERATE
+# from classes.tip_images import tip_folder
+from paths import INDEX_PAGE,REPORT_PAGE,SETTINGS_JSON,LICENSE_FILE,KEY_GENERATE
 # ✅ If you use QWebEngine (controller), keep these to avoid GPU context loss
 import json
 from classes.logging import error_log
@@ -75,10 +74,10 @@ class MainWindow(QMainWindow):
         self._on_exit_callback = on_exit_callback
         self._was_minimized = False
 
-        try:
-            tip_folder()
-        except (OSError, ValueError, RuntimeError) as exc:
-            error_log("Initialize tip image folder", exc)
+        # try:
+        #     tip_folder()
+        # except (OSError, ValueError, RuntimeError) as exc:
+        #     error_log("Initialize tip image folder", exc)
 
         self.setWindowTitle("TTS / ConeI v2")
 

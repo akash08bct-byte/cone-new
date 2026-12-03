@@ -3,15 +3,14 @@ from tempfile import TemporaryDirectory
 from time import time_ns
 from uuid import uuid4
 
-from paths import TRAINING_IMG
+from paths import GOOD_TIP
 
 
-TIP_FOLDER_NAME = "tip_image"
 IMAGE_SUFFIXES = {".bmp", ".jpg", ".jpeg", ".png", ".webp"}
 
 
 def tip_folder():
-    folder = TRAINING_IMG.resolve() / TIP_FOLDER_NAME
+    folder = GOOD_TIP.resolve() 
     if folder.resolve() != folder:
         raise ValueError("The tip image folder must be inside training_images.")
     folder.mkdir(parents=True, exist_ok=True)
@@ -25,12 +24,3 @@ def list_tip_images():
         and image.is_file() and image.resolve() == image
     ]
 
-
-def save_tip_image(data):
-    folder = tip_folder()
-    image = folder / f"tip_{time_ns()}_{uuid4().hex[:8]}.jpg"
-    with TemporaryDirectory(dir=folder) as directory:
-        temporary = Path(directory) / image.name
-        temporary.write_bytes(data)
-        temporary.replace(image)
-    return image

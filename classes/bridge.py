@@ -9,10 +9,10 @@ import threading
 from queue import Empty, SimpleQueue
 import cv2
 import base64
-from classes.split_thread_rfdetr_model import split_thread_tip
+from classes.split_thread_rfdetr_model import SplitThread
 from classes.shifts import add_shift, list_shifts, remove_shift
 from classes.PreB7 import prediction_process
-from classes.tip_images import TIP_FOLDER_NAME, list_tip_images, save_tip_image
+from classes.tip_images import  list_tip_images
 from classes.top_threshold import (
     LIGHT_EXPOSURE_KEYS,
     read_exposure_limits, read_tip_selection, write_tip_selection,
@@ -74,6 +74,7 @@ class CameraGrabWorker(QObject):
 
         self.cone = None
         self.tip = None
+        self.split_thread = SplitThread()
         # Prediction model
         # self.prediction_path = Path(
         #     "ConeI_Data/models/b7_knn_artifact.joblib"
@@ -104,7 +105,7 @@ class CameraGrabWorker(QObject):
 
     def _process_prediction(self, frame, trigger_type):
         try:
-            self.cone, self.tip = split_thread_tip(frame)
+            self.cone, self.tip = self.split_thread.split_thread_tip(frame)
 
             if self.cone is None or self.tip is None:
                 raise ValueError("Cone or tip image is empty.")
@@ -118,33 +119,41 @@ class CameraGrabWorker(QObject):
                     "tip": tip_data
                 }))
 
+            result = "GOOD"
             if tip_data:
                 try:
-                    # from classes.compare_tips import compare_tips
-                    # result = compare_tips(self.tip)
-                    save_tip_image(base64.b64decode(tip_data))
+                    from classes.compare_tips import compare_tips
+                    result, value = compare_tips(self.tip)
+                    
+                    if result == "BAD":
+                        self.prediction_finished.emit(j({
+                                "ok": True,
+                                "trigger": "tip",
+                                "result": result,
+                                "value": str(value)
+                            }))
                 except (OSError, ValueError, RuntimeError) as exc:
                     error_log("Save captured tip image", exc)
+            if result == "GOOD":
+                jobid = read_jobid()
 
-            jobid = read_jobid()
+                if trigger_type == "white":
+                    position = "top_white"
+                elif trigger_type == "uv":
+                    position = "top_uv"
 
-            if trigger_type == "white":
-                position = "top_white"
-            elif trigger_type == "uv":
-                position = "top_uv"
+                result, value = prediction_process(
+                    jobid,
+                    read_top_threshold(),
+                    self.cone,position=position
+                )
 
-            result, value = prediction_process(
-                jobid,
-                read_top_threshold(),
-                self.cone,position=position
-            )
-
-            self.prediction_finished.emit(j({
-                "ok": True,
-                "trigger": trigger_type,
-                "result": result,
-                "value": str(value)
-            }))
+                self.prediction_finished.emit(j({
+                    "ok": True,
+                    "trigger": trigger_type,
+                    "result": result,
+                    "value": str(value)
+                }))
 
         except Exception as e:
 
@@ -626,7 +635,7 @@ class Bridge(QObject):
                 return
 
             # ---------------- WHITE PREDICTION ----------------
-            if trigger_type == "white":
+            if trigger_type == "white" or trigger_type == "tip":
 
                 if result == "BAD":
                     white_light_result(2)
@@ -685,7 +694,7 @@ class Bridge(QObject):
         try:
             jobs = sorted(
                 folder.name for folder in TRAINING_IMG.iterdir()
-                if folder.is_dir() and folder.name.casefold() != TIP_FOLDER_NAME
+                if folder.is_dir()
             )
         except FileNotFoundError:
             return j([])
@@ -698,7 +707,7 @@ class Bridge(QObject):
     def _saved_training_job(self, job_id):
         root = TRAINING_IMG.resolve()
         job = root / job_id
-        if job.name.casefold() == TIP_FOLDER_NAME or job.parent != root or job.resolve() != job or not job.is_dir():
+        if job.parent != root or job.resolve() != job or not job.is_dir():
             raise ValueError("The selected training job folder could not be found.")
         return job
 
@@ -841,8 +850,6 @@ class Bridge(QObject):
             else:
                 job_id = f"{job}_{material}_{count}"
 
-            if job_id.casefold() == TIP_FOLDER_NAME:
-                return j({"ok": False, "message": "That folder is reserved for tip images."})
             if not job_id or Path(job_id).name != job_id or job_id in {".", ".."}:
                 return j({"ok": False, "message": "Choose a valid training job folder name."})
 
@@ -865,6 +872,7 @@ class Bridge(QObject):
             self.job_id = job_id
             self.active_job_id = job_id
             self.capture_session_id = time.time_ns()
+            self.session_tip_count = 0
             self.session_white_count = 0
             self.session_uv_count = 0
             self.training_phase = "camera"

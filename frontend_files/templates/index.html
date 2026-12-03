@@ -133,7 +133,7 @@
               <div class="control-buttons">
                 <button class="circle-btn start" id="btnStart">Start</button>
                 <button class="circle-btn stop" id="btnStop">Stop</button>
-                <button class="circle-btn reset" id="btnReset">Reset</button>
+                <!-- <button class="circle-btn reset" id="btnReset">Reset</button> -->
               </div>
               <p id="predictionStatus" role="status">Ready to start inspection.</p>
             </section>
@@ -293,11 +293,11 @@
       function setRunButtonState(isRunning) {
         const btnStart = document.getElementById("btnStart");
         const btnStop = document.getElementById("btnStop");
-        const btnReset = document.getElementById("btnReset");
+        // const btnReset = document.getElementById("btnReset");
 
         btnStart.disabled = isRunning;
         btnStop.disabled = !isRunning;
-        btnReset.disabled = isRunning;
+        // btnReset.disabled = isRunning;
         document.querySelectorAll(".sidebar-btn").forEach((button) => {
           button.disabled = isRunning;
         });
@@ -308,7 +308,7 @@
 
         const btnStart = document.getElementById("btnStart");
         const btnStop = document.getElementById("btnStop");
-        const btnReset = document.getElementById("btnReset");
+        // const btnReset = document.getElementById("btnReset");
 
         setRunButtonState(false);
 
@@ -354,12 +354,12 @@
         });
 
 
-        btnReset.addEventListener("click", () => {
-          if (bridge && bridge.resetSystem) {
-            bridge.resetSystem();
-          }
-          setRunButtonState(false);
-        });
+        // btnReset.addEventListener("click", () => {
+        //   if (bridge && bridge.resetSystem) {
+        //     bridge.resetSystem();
+        //   }
+        //   setRunButtonState(false);
+        // });
       });
     </script>
   </body>

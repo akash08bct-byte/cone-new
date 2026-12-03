@@ -69,7 +69,7 @@ DB_PATH = RUN_DIR / "main_db.db"
 SETTINGS_JSON = RUN_DIR / "settings.json"
 ERROR_LOG = RUN_DIR / "error_log.txt"
 TRAINING_IMG = RUN_DIR / "training_images"
-GOOD_TIP = TRAINING_IMG / "tip_image"
+GOOD_TIP = RUN_DIR / "tip_image"
 CHECKPOINT_PATH = MODELS_DIR / "checkpoint_best_ema.pth.zip"
 # =====================================================
 # ENSURE RUNTIME DIRECTORIES

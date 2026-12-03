@@ -11,7 +11,7 @@ from torchvision import models, transforms
 from torch.utils.data import Dataset, DataLoader
 from sklearn.neighbors import NearestNeighbors
 from tqdm import tqdm
-from classes.split_thread_rfdetr_model import split_thread_tip
+from classes.split_thread_rfdetr_model import SplitThread
 
 # ================= EFFICIENTNET B7 =================
 
@@ -24,6 +24,7 @@ class EffB7_Feature(torch.nn.Module):
             weights=models.EfficientNet_B7_Weights.IMAGENET1K_V1
         )
 
+        
         self.backbone = model.features
         self.pool = torch.nn.AdaptiveAvgPool2d((1, 1))
 
@@ -49,7 +50,7 @@ class GoodConeDataset(Dataset):
     def __init__(self, image_dir, img_size,image_paths=None):
 
         self.image_dir = Path(image_dir)
-
+        self.split_thread = SplitThread()
         valid_extensions = {
             ".jpg", ".jpeg", ".png",
             ".bmp", ".tif", ".tiff"
@@ -99,7 +100,7 @@ class GoodConeDataset(Dataset):
         )
 
         # Separate thread body and tip
-        thread, tip = split_thread_tip(image_bgr)
+        thread, tip = self.split_thread.split_thread_tip(image_bgr)
 
         # Convert thread BGR to RGB for PyTorch
         thread_rgb = cv2.cvtColor(
