@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import QApplication
 from classes.hardware import get_hardware_id
 from pathlib import Path
 from classes.bridge import Bridge
-# from classes.tip_images import tip_folder
+from classes.database import create_tables
 from paths import INDEX_PAGE,REPORT_PAGE,SETTINGS_JSON,LICENSE_FILE,KEY_GENERATE
 # ✅ If you use QWebEngine (controller), keep these to avoid GPU context loss
 import json
@@ -257,10 +257,7 @@ ORG_NAME = "TTS"
 
 # import threading
 def main():
-    # create_tables()
-    # load_settings_json(SETTINGS_JSON)
-    # prevent_sleep(True)   # ✅ start keep-awake early
-
+    create_tables()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(ORG_NAME)

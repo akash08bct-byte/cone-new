@@ -2,11 +2,10 @@
     "camera_name": "lucid",
     "jobid": "gg_hh_jj",
     "tip_images_selected": [],
-    "exposure": 50000.0,
     "min_exposure": 1.0,
     "top_white_threshold": 86.0,
-    "top_uv_threshold": 55.0,
-    "tip_threshold": 2,
+    "top_uv_threshold": 56.0,
+    "tip_threshold": 3.0,
     "white_exposure": 500.0,
     "uv_exposure": 80000.0
 }

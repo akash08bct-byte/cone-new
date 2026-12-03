@@ -23,9 +23,9 @@ from classes.plc import uv_light_result, white_light_result, ensure_connected, w
 # Project Imports
 from paths import (
     APP_DIR, TRAINING_PAGE, CONTROLLER_PAGE, INDEX_PAGE, SETTINGS_PAGE, SETTINGS_JSON,
-    TRAINING_IMG, MODELS_DIR, RUN_DIR
+    TRAINING_IMG, MODELS_DIR, RUN_DIR,DEFECT_IMAGES
 )
-
+from classes.database import create_cone_entry,update_cone_entry
 
 # ✅ CHANGED: Import HikRobotCamera instead of BaslerCamera
 from classes.webcam import Webcam
@@ -1012,8 +1012,18 @@ class Bridge(QObject):
             if not ensure_connected():
                 return j({
                     "ok": False,
-                    "message": "PLC Not Connected."
+                    "message": "PLC Not Connected"
                 })
+
+            job_id = read_jobid()
+
+            if not job_id:
+                return j({
+                    "ok": False,
+                    "message": "Job Id Not Selected"
+                })
+
+            self.job_id = job_id
 
             if self.cam_thread and self.cam_thread.isRunning():
                 return j({

@@ -70,6 +70,7 @@ SETTINGS_JSON = RUN_DIR / "settings.json"
 ERROR_LOG = RUN_DIR / "error_log.txt"
 TRAINING_IMG = RUN_DIR / "training_images"
 GOOD_TIP = RUN_DIR / "tip_image"
+DEFECT_IMAGES = RUN_DIR / "defect_images"
 CHECKPOINT_PATH = MODELS_DIR / "checkpoint_best_ema.pth.zip"
 # =====================================================
 # ENSURE RUNTIME DIRECTORIES

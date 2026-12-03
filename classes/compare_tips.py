@@ -1,238 +1,146 @@
 import cv2
+from pathlib import Path
+from datetime import datetime
 import numpy as np
-import os
-from math import sqrt
 from paths import GOOD_TIP
-import json
-from classes.top_threshold import read_tip_threshold,read_tip_selection
-from classes.split_thread_rfdetr_model import SplitThread
-split_thread = SplitThread()
+from classes.top_threshold import (
+    read_tip_threshold,
+    read_tip_selection
+)
 
-# -----------------------------
-# Mean LAB inside circle
-# -----------------------------
-def mean_lab_circle(img, circle):
-    x, y, r = circle
-    mask = np.zeros(img.shape[:2], np.uint8)
-    cv2.circle(mask, (x, y), r, 255, -1)
-    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(np.float32)
-    idx = mask == 255
-    return tuple(lab[:,:,i][idx].mean() for i in range(3))
 
-# -----------------------------
-# ΔE (Lab Euclidean)
-# -----------------------------
+def mean_lab(img):
+    if img is None or img.size == 0:
+        raise ValueError("Tip image is empty.")
+
+    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+    mean = cv2.mean(lab)[:3]
+
+    return tuple(float(v) for v in mean)
+
+
 def delta_e(l1, l2):
-    return sqrt(sum((l1[i] - l2[i])**2 for i in range(3)))
 
-# -----------------------------
-# MAIN: test vs GOOD FOLDER
-# -----------------------------
-# def compare_tips(test_img):
-#     test = test_img
-#     if test is None:
-#         raise FileNotFoundError("Test image not found")
-
-#     # -------------------------------------------------
-#     # ✅ Load selected GOOD tip images from settings.json
-#     # -------------------------------------------------
-#     if not SETTINGS_JSON.exists():
-#         raise FileNotFoundError(f"settings.json not found: {SETTINGS_JSON}")
-
-#     with open(SETTINGS_JSON, "r", encoding="utf-8") as f:
-#         settings = json.load(f)
-
-#     selected_names = settings.get("tip_images_selected", [])
-#     print("checking222..",selected_names)
-#     if not selected_names:
-#         return "BAD",0
-    
-#     tip_confidence = settings.get("tip_threshold",5.0)
-
-#     # Build ref_files ONLY from selected list
-#     exts = {".bmp", ".png", ".jpg", ".jpeg"}
-#     ref_files = []
-#     for name in selected_names:
-#         p = GOOD_TIP / name
-#         if p.exists() and p.suffix.lower() in exts:
-#             ref_files.append(p)
-#         else:
-#             print(f"⚠ Missing/invalid selected tip image: {p}")
-
-#     ref_files = sorted(ref_files)
-
-#     if not ref_files:
-#         return "BAD",0
-
-
-#     # -------------------------------------------------
-#     # ✅ Your existing logic continues (unchanged)
-#     # -------------------------------------------------
-#     thread, tip = split_thread.split_thread_tip(test)
-#     lab_test = mean_lab_circle(test, tip)
-
-#     dEs = []
-#     for rf in ref_files:
-#         ref = cv2.imread(str(rf))
-#         if ref is None:
-#             continue
-
-#         thread, tip = split_thread.split_thread_tip(ref)
-#         lab_ref = mean_lab_circle(ref, tip)
-
-#         dE = delta_e(lab_ref, lab_test)
-#         dEs.append((rf.name, dE))
-
-#     if not dEs:
-#         raise RuntimeError("All selected references failed to load/read!")
-
-#     min_name, min_dE = min(dEs, key=lambda x: x[1])
-#     print("tip_value -->", min_dE)
-
-#     status = "GOOD" if min_dE <= int(tip_confidence) else "BAD"
-
-#     # print("\nBEST MATCH :", min_name)
-#     # print(f"MIN ΔE     : {min_dE:.2f}")
-#     # print("FINAL      :", status.upper())
-
-#     # # Save BAD image
-#     if status == "BAD":
-#         marked = test.copy()
-#         from datetime import datetime
-#         ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]  # ms precision
-#         filename = f"tip_image_{ts}"
-#         tip_path = os.path.join(GOOD_TIP,filename+'.bmp')
-#         cv2.imwrite(tip_path, marked)
-#     #     x, y, r = circ_test
-#     #     cv2.rectangle(marked, (x-r, y-r), (x+r, y+r), (0,0,255), 4)
-#     #     out_path = os.path.join(BAD_SAVE_DIR, filename+'.jpg')
-#     #     cv2.imwrite(out_path, marked)
-#     #     print("❌ Saved BAD image:", out_path)
-
-#     # return status, min_dE, dEs
-#     return status,min_dE
+    return sum(
+        (l1[i] - l2[i]) ** 2
+        for i in range(3)
+    ) ** 0.5
 
 
 def compare_tips(test_img):
-    test = test_img
 
-    if test is None:
-        raise FileNotFoundError("Test image not found")
+    if test_img is None:
+        raise ValueError("Test image is empty.")
 
-    # if not SETTINGS_JSON.exists():
-    #     raise FileNotFoundError(f"settings.json not found: {SETTINGS_JSON}")
+    GOOD_TIP.mkdir(parents=True, exist_ok=True)
 
-    # with open(SETTINGS_JSON, "r", encoding="utf-8") as f:
-    #     settings = json.load(f)
-
-    # selected_names = settings.get("tip_images_selected", [])
-    # tip_confidence = float(settings.get("tip_threshold", 5.0))
-
-    selected_names = read_tip_selection()
-    tip_confidence = read_tip_threshold()
-
-    if not selected_names:
-        return "BAD", 0
+    threshold = float(read_tip_threshold())
+    selected_names = read_tip_selection() or []
 
     exts = {".bmp", ".png", ".jpg", ".jpeg"}
 
-    # ---------------------------------------
-    # Helper: Compare test with reference files
-    # ---------------------------------------
+    # --------------------------------
+    # Get test tip LAB
+    # --------------------------------
+
+    lab_test = mean_lab(test_img)
+
+    # --------------------------------
+    # Comparison function
+    # --------------------------------
+
     def check_references(ref_files):
 
-        try:
-            _, test_tip = split_thread.split_thread_tip(test)
+        distances = []
 
-            if test_tip is None:
-                return False, None
+        for ref_path in ref_files:
 
-            lab_test = mean_lab_circle(test, test_tip)
+            ref_img = cv2.imread(str(ref_path))
 
-            dEs = []
+            if ref_img is None:
+                continue
 
-            for rf in ref_files:
+            try:
 
-                ref = cv2.imread(str(rf))
+                lab_ref = mean_lab(ref_img)
 
-                if ref is None:
-                    continue
+                distance = delta_e(lab_ref, lab_test)
 
-                try:
-                    _, ref_tip = split_thread.split_thread_tip(ref)
+                distances.append((ref_path.name, distance))
 
-                    if ref_tip is None:
-                        continue
+            except Exception as exc:
+                print(f"Reference failed: {ref_path.name}: {exc}")
 
-                    lab_ref = mean_lab_circle(ref, ref_tip)
+        if not distances:
+            return None, None
 
-                    dE = delta_e(lab_ref, lab_test)
+        best_name, best_distance = min(
+            distances,
+            key=lambda item: item[1]
+        )
 
-                    dEs.append((rf.name, dE))
+        # print("Best reference:", best_name)
+        # print(f"Delta E: {best_distance:.2f}")
 
-                except Exception as e:
-                    print(f"Reference processing failed {rf.name}: {e}")
-                    continue
+        return best_distance <= threshold, best_distance
 
-            if not dEs:
-                return False, None
+    # --------------------------------
+    # STEP 1: Selected GOOD references
+    # --------------------------------
 
-            min_name, min_dE = min(dEs, key=lambda x: x[1])
-
-            print(f"Best match: {min_name}")
-            print(f"Minimum Delta E: {min_dE:.2f}")
-
-            return min_dE <= tip_confidence, min_dE
-
-        except Exception as e:
-            print("Tip comparison error:", e)
-            return False, None
-
-    # ---------------------------------------
-    # STEP 1: Selected GOOD images
-    # ---------------------------------------
-    selected_files = []
-
-    for name in selected_names:
-        p = GOOD_TIP / name
-
-        if p.exists() and p.suffix.lower() in exts:
-            selected_files.append(p)
-
-    is_good, min_dE = check_references(selected_files)
-
-    if is_good:
-        print("Selected GOOD tip matched")
-        return "GOOD", min_dE
-
-    # ---------------------------------------
-    # STEP 2: Check ALL GOOD_TIP images
-    # ---------------------------------------
-    all_good_files = [
-        p for p in GOOD_TIP.iterdir()
-        if p.is_file() and p.suffix.lower() in exts
+    selected_files = [
+        GOOD_TIP / name
+        for name in selected_names
+        if (GOOD_TIP / name).is_file()
+        and (GOOD_TIP / name).suffix.lower() in exts
     ]
 
-    is_good, all_min_dE = check_references(all_good_files)
+    is_good, distance = check_references(selected_files)
 
-    if is_good:
-        print("Matched an existing GOOD tip image.")
-        print("Image will NOT be saved.")
-        return "GOOD", all_min_dE
+    if is_good is True:
 
-    # ---------------------------------------
-    # STEP 3: No match - Save BAD image
-    # ---------------------------------------
-    from datetime import datetime
+        print("Selected GOOD tip matched.")
 
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]
+        return "GOOD", round(distance, 2)
 
-    filename = f"tip_image_{ts}.bmp"
-    tip_path = GOOD_TIP / filename
+    else:
+        # --------------------------------
+        # STEP 2: All GOOD references
+        # --------------------------------
 
-    cv2.imwrite(str(tip_path), test)
+        all_good_files = [
+            p for p in GOOD_TIP.iterdir()
+            if p.is_file()
+            and p.suffix.lower() in exts
+            and p.name not in selected_names
+        ]
 
-    print("BAD tip image saved:", tip_path)
+        is_good, all_distance = check_references(all_good_files)
 
-    return "BAD", all_min_dE if all_min_dE is not None else 0
+        if is_good is False:
 
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]
+
+            filename = f"tip_image_{ts}.bmp"
+
+            bad_path = GOOD_TIP / filename
+
+            if not cv2.imwrite(str(bad_path), test_img):
+                raise OSError("Unable to save BAD tip image.")
+
+            print("BAD tip image saved:", bad_path)
+
+            return "BAD", round(
+                all_distance if all_distance is not None else (
+                    distance if distance is not None else 0
+                ), 2
+            )
+        if not distance:
+            distance = 0.0 
+        return "BAD", round(distance, 2)
+
+
+if __name__ == "__main__":
+    tip_img = cv2.imread("ConeI_Data/tip_image/tip_image_20261203_231027_750.bmp")
+    result,value = compare_tips(tip_img)
+    print(result,value)

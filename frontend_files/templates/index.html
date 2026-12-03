@@ -287,7 +287,13 @@
       }
 
       function setPredictionStatus(message) {
-        document.getElementById("predictionStatus").textContent = message;
+        if(message === "PLC Not Connected" || message === "Job Id Not Selected"){
+            alert(message);
+        }
+        else{
+          document.getElementById("predictionStatus").textContent = message;
+        }
+        
       }
 
       function setRunButtonState(isRunning) {
