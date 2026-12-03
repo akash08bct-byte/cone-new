@@ -46,7 +46,7 @@ class EffB7_Feature(torch.nn.Module):
 
 class GoodConeDataset(Dataset):
 
-    def __init__(self, image_dir, img_size):
+    def __init__(self, image_dir, img_size,image_paths=None):
 
         self.image_dir = Path(image_dir)
 
@@ -54,11 +54,19 @@ class GoodConeDataset(Dataset):
             ".jpg", ".jpeg", ".png",
             ".bmp", ".tif", ".tiff"
         }
-
-        self.image_paths = [
-            path for path in self.image_dir.rglob("*")
-            if path.suffix.lower() in valid_extensions
-        ]
+        
+        if image_paths is not None:
+            self.image_paths = [Path(p) for p in image_paths]
+        else:
+            self.image_paths = sorted(
+                p for p in self.image_dir.rglob("*")
+                if p.is_file() and p.suffix.lower() in self.VALID_EXTENSIONS
+            )
+        
+        # self.image_paths = [
+        #     path for path in self.image_dir.rglob("*")
+        #     if path.suffix.lower() in valid_extensions
+        # ]
 
         if not self.image_paths:
             raise RuntimeError(
@@ -108,16 +116,27 @@ class GoodConeDataset(Dataset):
 
 # ================= TRAINING =================
 
-def train_knn(GOOD_IMAGE_DIR,OUTPUT_PATH,USE_CPU=False,IMG_SIZE=224,BATCH_SIZE=8,K_NEIGHBORS=5):
+def train_knn(
+    GOOD_IMAGE_DIR,
+    OUTPUT_PATH,
+    USE_CPU=False,
+    IMG_SIZE=224,
+    BATCH_SIZE=8,
+    K_NEIGHBORS=5,
+    dataset=None,
+    on_progress=None,
+    feature_model=None,
+):
 
-    USE_CUDA = not USE_CPU and torch.cuda.is_available()
+    OUTPUT_PATH = Path(OUTPUT_PATH)
+
+    USE_CUDA = (not USE_CPU) and torch.cuda.is_available()
     DEVICE = torch.device("cuda" if USE_CUDA else "cpu")
+
     print("Loading GOOD cone dataset...")
 
-    dataset = GoodConeDataset(
-        GOOD_IMAGE_DIR,
-        IMG_SIZE
-    )
+    if dataset is None:
+        dataset = GoodConeDataset(GOOD_IMAGE_DIR, IMG_SIZE)
 
     print("Total GOOD images:", len(dataset))
 
@@ -131,61 +150,48 @@ def train_knn(GOOD_IMAGE_DIR,OUTPUT_PATH,USE_CPU=False,IMG_SIZE=224,BATCH_SIZE=8
 
     print("Loading EfficientNet-B7...")
 
-    model = EffB7_Feature().to(DEVICE)
+    if feature_model is None:
+        feature_model = EffB7_Feature()
+
+    model = feature_model.to(DEVICE)
 
     if USE_CUDA:
-        model = model.to(
-            memory_format=torch.channels_last
-        )
+        model = model.to(memory_format=torch.channels_last)
 
     model.eval()
 
     all_embeddings = []
+    completed = 0
 
     print("Extracting features...")
 
-    with torch.no_grad():
-
+    with torch.inference_mode():
         for images in tqdm(loader):
 
+            images = images.to(DEVICE, non_blocking=USE_CUDA)
+
             if USE_CUDA:
-                images = images.to(
-                    DEVICE,
-                    non_blocking=True
-                ).to(memory_format=torch.channels_last)
+                images = images.to(memory_format=torch.channels_last)
 
-            embeddings = model(images)
+            emb = model(images).float().cpu().numpy()
+            all_embeddings.append(emb)
 
-            embeddings = embeddings.float().cpu().numpy()
+            completed += images.size(0)
 
-            all_embeddings.append(embeddings)
+            if on_progress:
+                on_progress(completed)
 
-    embeddings = np.concatenate(
-        all_embeddings,
-        axis=0
-    )
+    embeddings = np.concatenate(all_embeddings, axis=0)
 
     print("Embedding shape:", embeddings.shape)
 
-    # ================= NORMALIZATION =================
-
     embed_mean = embeddings.mean(axis=0)
-
     embed_std = embeddings.std(axis=0)
-
-    # Prevent division by zero
     embed_std[embed_std < 1e-8] = 1.0
 
-    embeddings_z = (
-        embeddings - embed_mean
-    ) / embed_std
+    embeddings_z = (embeddings - embed_mean) / embed_std
 
-    # ================= KNN =================
-
-    n_neighbors = min(
-        K_NEIGHBORS,
-        len(embeddings_z)
-    )
+    n_neighbors = min(K_NEIGHBORS, len(embeddings_z))
 
     print("Training kNN...")
     print("Neighbors:", n_neighbors)
@@ -199,32 +205,143 @@ def train_knn(GOOD_IMAGE_DIR,OUTPUT_PATH,USE_CPU=False,IMG_SIZE=224,BATCH_SIZE=8
 
     knn.fit(embeddings_z)
 
-    # ================= SAVE ARTIFACT =================
-
     artifact = {
+        "model_name": "efficientnet_b7_imagenet1k_v1",
         "img_size": IMG_SIZE,
         "knn": knn,
         "embed_mean": embed_mean.astype(np.float32),
         "embed_std": embed_std.astype(np.float32),
         "n_neighbors": n_neighbors,
-        "feature_dim": embeddings.shape[1]
+        "feature_dim": embeddings.shape[1],
     }
 
-    OUTPUT_PATH.parent.mkdir(
-        parents=True,
-        exist_ok=True
-    )
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    joblib.dump(
-        artifact,
-        OUTPUT_PATH,
-        compress=3
-    )
+    joblib.dump(artifact, OUTPUT_PATH, compress=3)
 
     print("\nTraining completed!")
     print("Artifact saved:", OUTPUT_PATH)
     print("Total training images:", len(embeddings))
     print("Feature dimension:", embeddings.shape[1])
+
+
+# def train_knn(GOOD_IMAGE_DIR,OUTPUT_PATH,USE_CPU=False,IMG_SIZE=224,BATCH_SIZE=8,K_NEIGHBORS=5):
+
+#     USE_CUDA = not USE_CPU and torch.cuda.is_available()
+#     DEVICE = torch.device("cuda" if USE_CUDA else "cpu")
+#     print("Loading GOOD cone dataset...")
+
+#     dataset = GoodConeDataset(
+#         GOOD_IMAGE_DIR,
+#         IMG_SIZE
+#     )
+
+#     print("Total GOOD images:", len(dataset))
+
+#     loader = DataLoader(
+#         dataset,
+#         batch_size=BATCH_SIZE,
+#         shuffle=False,
+#         num_workers=0,
+#         pin_memory=USE_CUDA
+#     )
+
+#     print("Loading EfficientNet-B7...")
+
+#     model = EffB7_Feature().to(DEVICE)
+
+#     if USE_CUDA:
+#         model = model.to(
+#             memory_format=torch.channels_last
+#         )
+
+#     model.eval()
+
+#     all_embeddings = []
+
+#     print("Extracting features...")
+
+#     with torch.no_grad():
+
+#         for images in tqdm(loader):
+
+#             if USE_CUDA:
+#                 images = images.to(
+#                     DEVICE,
+#                     non_blocking=True
+#                 ).to(memory_format=torch.channels_last)
+
+#             embeddings = model(images)
+
+#             embeddings = embeddings.float().cpu().numpy()
+
+#             all_embeddings.append(embeddings)
+
+#     embeddings = np.concatenate(
+#         all_embeddings,
+#         axis=0
+#     )
+
+#     print("Embedding shape:", embeddings.shape)
+
+#     # ================= NORMALIZATION =================
+
+#     embed_mean = embeddings.mean(axis=0)
+
+#     embed_std = embeddings.std(axis=0)
+
+#     # Prevent division by zero
+#     embed_std[embed_std < 1e-8] = 1.0
+
+#     embeddings_z = (
+#         embeddings - embed_mean
+#     ) / embed_std
+
+#     # ================= KNN =================
+
+#     n_neighbors = min(
+#         K_NEIGHBORS,
+#         len(embeddings_z)
+#     )
+
+#     print("Training kNN...")
+#     print("Neighbors:", n_neighbors)
+
+#     knn = NearestNeighbors(
+#         n_neighbors=n_neighbors,
+#         algorithm="auto",
+#         metric="euclidean",
+#         n_jobs=-1
+#     )
+
+#     knn.fit(embeddings_z)
+
+#     # ================= SAVE ARTIFACT =================
+
+#     artifact = {
+#         "img_size": IMG_SIZE,
+#         "knn": knn,
+#         "embed_mean": embed_mean.astype(np.float32),
+#         "embed_std": embed_std.astype(np.float32),
+#         "n_neighbors": n_neighbors,
+#         "feature_dim": embeddings.shape[1]
+#     }
+
+#     OUTPUT_PATH.parent.mkdir(
+#         parents=True,
+#         exist_ok=True
+#     )
+
+#     joblib.dump(
+#         artifact,
+#         OUTPUT_PATH,
+#         compress=3
+#     )
+
+#     print("\nTraining completed!")
+#     print("Artifact saved:", OUTPUT_PATH)
+#     print("Total training images:", len(embeddings))
+#     print("Feature dimension:", embeddings.shape[1])
 
 
 if __name__ == "__main__":
