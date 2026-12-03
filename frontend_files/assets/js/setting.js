@@ -343,7 +343,12 @@ let TIP_SELECTED = new Set();     // Set of filenames
 function updateTipCount() {
   const el = $("tip_count");
   if (el) el.textContent = String(TIP_SELECTED.size);
-  $("tip_save").disabled = TIP_SELECTED.size !== 1;
+  const saveButton = $("tip_save");
+  saveButton.disabled = TIP_SELECTED.size === 0;
+  const selectAll = $("tip_select_all");
+  if (selectAll) {
+    selectAll.disabled = TIP_IMAGES.length === 0 || TIP_SELECTED.size === TIP_IMAGES.length;
+  }
   $("tip_delete").disabled = TIP_SELECTED.size === 0;
 }
 
@@ -442,9 +447,29 @@ if (mailBtn) {
 
 // ---------------- Tip Buttons ----------------
 function bindTipButtons() {
+  document.querySelector("#sub-entry .card-heading p").textContent =
+    "Select one or more images to save or delete.";
+  $("tip_save").textContent = "Save selection";
+
+  const selectAll = document.createElement("button");
+  selectAll.id = "tip_select_all";
+  selectAll.type = "button";
+  selectAll.className = "btn ghost";
+  selectAll.textContent = "Select all";
+  selectAll.disabled = true;
+  selectAll.onclick = () => {
+    for (const item of TIP_IMAGES) TIP_SELECTED.add(item.name);
+    $("defectImageContainer").querySelectorAll(".imageCheckBox").forEach((checkbox) => {
+      checkbox.checked = true;
+    });
+    updateTipCount();
+  };
+  $("tip_clear").before(selectAll);
+
   $("tip_save").onclick = () => {
-    if (TIP_SELECTED.size === 1) {
-      return saveTipSelection([...TIP_SELECTED], "Tip image saved.");
+    const names = [...TIP_SELECTED];
+    if (names.length) {
+      return saveTipSelection(names, names.length === 1 ? "Tip image saved." : `${names.length} tip images saved.`);
     }
   };
   $("tip_clear").onclick = () => saveTipSelection([], "Tip image selection cleared.");

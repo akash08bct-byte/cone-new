@@ -1392,7 +1392,7 @@ class Bridge(QObject):
     def save_tip_image_selection(self, payload):
         try:
             names = json.loads(payload)
-            if not isinstance(names, list) or len(names) > 1:
+            if not isinstance(names, list) or len(names) > 100:
                 return j({"message": "Select one tip image to save."})
             if names and not any(image.name == names[0] for image in list_tip_images()):
                 return j({"message": "The selected tip image is no longer available."})
